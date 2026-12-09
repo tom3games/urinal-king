@@ -90,8 +90,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .tool:active{transform:translateY(3px)}
 .tool[disabled]{opacity:.4}
 /* 結果: 清掃点検表 */
-#vRes{background:rgba(12,30,40,.55)}
-#sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1.2deg);width:min(90vw,340px);background:var(--paper);border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:26px 18px 14px;display:flex;flex-direction:column;gap:7px;background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(40,70,120,.13) 27px 28px)}
+#vRes{background:rgba(12,30,40,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(var(--top,0px) + 12px) 0 calc(env(safe-area-inset-bottom) + var(--inapp-bot,0px) + 12px)}
+#sheet{position:relative;flex:none;transform:rotate(-1.2deg);width:min(90vw,340px);background:var(--paper);border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:26px 18px 14px;display:flex;flex-direction:column;gap:7px;background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(40,70,120,.13) 27px 28px)}
 #sheet:before{content:"";position:absolute;left:50%;top:-9px;width:92px;height:22px;transform:translateX(-50%);background:linear-gradient(180deg,#8a9298,#5d656b);border-radius:5px 5px 2px 2px;box-shadow:0 2px 3px rgba(0,0,0,.4)}
 #sheet h2{margin:0;font-size:19px;letter-spacing:.2em;text-align:center;font-weight:900;border-bottom:2px solid var(--ink);padding-bottom:4px}
 #sheet .sub{font-size:11px;text-align:center;color:#59656d;letter-spacing:.1em;margin-top:-2px}
@@ -217,9 +217,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   },12000);
 })();
 </script>
-<script src="support.js?v=1" data-ja="石けん" data-en="a bar of soap"></script>
-<script src="data.js?v=1"></script>
-<script src="sfx.js?v=1"></script>
-<script type="module" src="game.js?v=1"></script>
+<script src="support.js?v=2" data-ja="石けん" data-en="a bar of soap"></script>
+<script src="data.js?v=2"></script>
+<script src="sfx.js?v=2"></script>
+<script type="module" src="game.js?v=2"></script>
 </body>
 </html>
