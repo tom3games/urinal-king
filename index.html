@@ -89,6 +89,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #overArt,#overArt2{display:flex;align-items:center;justify-content:center;height:70px}
 #overArt svg,#overArt2 svg{height:100%;width:auto}
 @media (max-height:700px){#overArt,#overArt2{height:50px}}
+/* 2026-12-09 Safari のバーあり 375x553 で結果の広告が入らなかった（本当に遊んで測ると offscreen）。低い画面は紙を詰める */
+@media (max-height:600px){#sheet{padding:16px 14px 8px;gap:3px}#sheet h2{font-size:17px}#stamps{height:46px}.hk{width:44px;height:44px;font-size:17px}#overArt,#overArt2{height:40px}#ledger{line-height:20px;font-size:12px}#sSay{font-size:13px;min-height:0}#bAgain,#bPost{height:42px}#bPost{width:42px}#bNext{height:36px}}
 #vRes:not(.over) #overArt,#vRes:not(.over) #overArt2,#vRes.leak #overArt,#vRes:not(.leak) #overArt2{display:none}
 #vRes.over #stamps{display:none}
 .act:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 1px 0 rgba(0,0,0,.38)}
@@ -228,9 +230,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   },12000);
 })();
 </script>
-<script src="support.js?v=7" data-ja="石けん" data-en="a bar of soap"></script>
-<script src="data.js?v=7"></script>
-<script src="sfx.js?v=7"></script>
-<script type="module" src="game.js?v=7"></script>
+<script src="support.js?v=8" data-ja="石けん" data-en="a bar of soap"></script>
+<script src="data.js?v=8"></script>
+<script src="sfx.js?v=8"></script>
+<script type="module" src="game.js?v=8"></script>
 </body>
 </html>
