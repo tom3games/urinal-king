@@ -38,6 +38,10 @@ const fit = p => p.evaluate(() => {
   return bad
 })
 const settle = (p, ms = 20000) => p.waitForFunction(() => !urinal.G.busy, null, { timeout: ms })
+// ブチ切れ男の検査用ステージ（壁際ではなく間に挟んで動けない。何度覗いても動かず、怒りだけがたまる）
+const RAGE_ST = { n: 6, need: 2, player: 2, npcs: [{ type: 'rage', pos: 3 }, { type: 'normal', pos: 4 }, { type: 'normal', pos: 5 }, { type: 'normal', pos: 1 }, { type: 'normal', pos: 0 }], events: [], __t: 1 }
+const startRage = async p => { await p.evaluate(c => { const a = urinal.STAGES; let k = a.findIndex(s => s.__t); if (k < 0) { a.push(c); k = a.length - 1 } urinal.PARS[k] = 1; urinal.startStage(k) }, RAGE_ST); await p.waitForTimeout(150) }
+const peekRage = async (p, lv = 'weak') => { const xy = await p.evaluate(() => urinal.slotXY(3)); await p.mouse.click(xy.x, xy.y); try { await p.click(lv === 'big' ? '#bBig' : '#bWeak', { timeout: 6000 }) } catch (e) { throw new Error('peek click: ' + JSON.stringify(await p.evaluate(() => ({ st: urinal.G.state, busy: urinal.G.busy, sel: urinal.G.sel, clock: urinal.G.clock, over: urinal.G.over, dis: document.getElementById('bWeak').disabled, ppl: urinal.G.sim.people.map(q => q.type[0] + q.pos + (q.rage || '')).join() })))) } }
 const tapSlot = async (p, i) => { const xy = await p.evaluate(i => urinal.slotXY(i), i); await p.mouse.click(xy.x, xy.y) }
 
 // ---------- 論理（node） ----------
@@ -47,6 +51,7 @@ await t('静的: 後読みの正規表現なし・OGP・拡大止め・合成音
   const html = readFileSync(ROOT + '/index.html', 'utf8')
   for (const k of ['og:image', 'og:title', 'twitter:card', 'maximum-scale=1', 'user-scalable=no', 'canonical', 'ghMove']) expect(html.includes(k), k)
   expect(!/createOscillator/.test(all), '合成音')
+  const vs = new Set(['index.html', 'game.js', 'data.js', 'sfx.js', 'support.js', 'art.js', 'sim.js', 'stages.js'].flatMap(f => readFileSync(ROOT + '/' + f, 'utf8').match(/\?v=\d+/g) || [])); expect(vs.size === 1, 'v= がそろっていない ' + [...vs])
   expect(!new RegExp(Buffer.from('dG1rNG1lbnx0b21va2l8YW5kb3VtaXp1a2k=', 'base64').toString(), 'i').test(all), '個人名')
 })
 await t('全ステージ: 最初は解けていない・解ける・手数の基準が表と一致', () => {
@@ -79,7 +84,7 @@ for (const [w, h] of [[360, 640], [390, 844], [430, 932], [375, 667]]) {
     await p.click('#bHow'); bad.push(...(await fit(p)).map(x => 'how ' + x)); await p.click('#bHowClose')
     await p.click('#bStages'); bad.push(...(await fit(p)).map(x => 'stages ' + x)); await p.click('#bStClose')
     await p.screenshot({ path: `${ROOT}/shots/fit-${w}-title.png` })
-    for (const s of [0, 4, 9]) {
+    for (const s of [0, 4, 9, 10, 11, 16, 19]) {
       await p.evaluate(s => urinal.startStage(s), s); await p.waitForTimeout(250); bad.push(...(await fit(p)).map(x => `play${s} ` + x))
       const off = await p.evaluate(() => { const L = urinal.L, o = []; for (const id in urinal.V) { const v = urinal.V[id]; const ex = 0.17 * 3.9 * L.u * v.look.hs * Math.min(1.15, v.look.w) + 2; if (v.x - ex < 0 || v.x + ex > L.W) o.push(v.type + ':' + Math.round(v.x) + '/' + Math.round(ex)) }; return o }); if (off.length) bad.push('はみ出す人 ' + off)
       await p.screenshot({ path: `${ROOT}/shots/fit-${w}-play${s}.png` })
@@ -88,6 +93,20 @@ for (const [w, h] of [[360, 640], [390, 844], [430, 932], [375, 667]]) {
     await p.evaluate(() => urinal.startStage(0)); await p.waitForTimeout(200)
     await p.evaluate(() => { const me = urinal.S.byId(urinal.G.sim, 0), o = urinal.G.sim.people.find(x => x.id); urinal.tapSlot(o.pos) }); await p.click('#bBig'); await settle(p); await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 15000 }); await p.waitForTimeout(800)
     bad.push(...(await fit(p)).map(x => 'res ' + x)); await p.screenshot({ path: `${ROOT}/shots/fit-${w}-res.png` })
+    // ブチ切れ: 演出の最後の画面（噴き上がり）とゲームオーバー画面が一画面に収まる
+    await startRage(p); for (let k = 0; k < 3; k++) { await peekRage(p); await settle(p) }
+    await peekRage(p); await p.waitForFunction(() => urinal.G.phase === 'geyser', null, { timeout: 10000 }); await p.waitForTimeout(500)
+    bad.push(...(await fit(p)).map(x => 'burst ' + x)); await p.screenshot({ path: `${ROOT}/shots/over-${w}-geyser.png` })
+    await p.waitForFunction(() => urinal.G.phase === 'end', null, { timeout: 10000 }); bad.push(...(await fit(p)).map(x => 'burstEnd ' + x)); await p.screenshot({ path: `${ROOT}/shots/over-${w}-end.png` })
+    await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 10000 }); await p.waitForTimeout(300)
+    bad.push(...(await fit(p)).map(x => 'over ' + x)); await p.screenshot({ path: `${ROOT}/shots/over-${w}-res.png` })
+    // おもらし: 足元に広がる途中・広がりきった画面・ゲームオーバー画面が一画面に収まる
+    await startRage(p); await p.evaluate(() => { urinal.G.clock = urinal.limitOf(urinal.G.stage) - 0.2 })
+    await p.waitForFunction(() => urinal.G.phase === 'leak', null, { timeout: 10000 }); await p.waitForTimeout(1600)
+    bad.push(...(await fit(p)).map(x => 'leak ' + x)); await p.screenshot({ path: `${ROOT}/shots/leak-${w}-mid.png` })
+    await p.waitForFunction(() => urinal.G.phase === 'end', null, { timeout: 10000 }); bad.push(...(await fit(p)).map(x => 'leakEnd ' + x)); await p.screenshot({ path: `${ROOT}/shots/leak-${w}-end.png` })
+    await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 10000 }); await p.waitForTimeout(300)
+    bad.push(...(await fit(p)).map(x => 'leakRes ' + x)); await p.screenshot({ path: `${ROOT}/shots/leak-${w}-res.png` })
     expect(!bad.length, bad.join(' | ')); expect(!p.errs.length, p.errs.join('|')); await p.close()
   })
 }
@@ -141,7 +160,7 @@ await t('ステージ1以外の通し: 計画どおりに操作して全ステ�
   expect(!p.errs.length, p.errs.join('|')); return out.join(' ')
 })
 await t('何もしない通し: 時間だけ進めても勝手にクリアしない・人が重ならない・見た目と盤面が一致', async () => {
-  for (const st of [0, 4, 5, 6, 7, 8, 9]) {
+  for (const st of [0, 4, 5, 6, 7, 8, 9, 12, 16, 19]) {
     await p.evaluate(s => urinal.startStage(s), st)
     for (let k = 0; k < 60; k++) { await p.evaluate(() => urinal.dbg.step(120)); await settle(p) }
     const r = await p.evaluate(() => { const G = urinal.G, o = G.sim.people.map(x => x.pos); return { st: G.state, uniq: new Set(o).size === o.length, vs: Object.keys(urinal.V).map(Number).sort().join() === G.sim.people.map(x => x.id).sort().join(), ev: G.sim.ev, n: G.sim.people.length } })
@@ -162,6 +181,79 @@ await t('でたらめに押し続ける: 重なり・停止・例外が出ない
     expect(r.uniq && r.vs, `s${st + 1} ${JSON.stringify(r)}`)
   }
   expect(!p.errs.length, p.errs.join('|'))
+})
+await t('ブチ切れ男: 上限の手前（ニヤッ3回・爆笑+ニヤッ）まではゲームオーバーにならない。怒りが見た目に出る', async () => {
+  await startRage(p)
+  for (let k = 0; k < 3; k++) { await peekRage(p); await settle(p) }
+  const r = await p.evaluate(() => ({ st: urinal.G.state, rage: urinal.S.byId(urinal.G.sim, 1).rage, vr: urinal.V[1].rage, over: urinal.G.over, res: !document.getElementById('vRes').hidden }))
+  expect(r.st === 'play' && r.rage === 3 && r.vr === 3 && !r.over && !r.res, JSON.stringify(r))
+  const xy = await p.evaluate(() => urinal.slotXY(3)); await p.mouse.click(xy.x, xy.y)
+  const d = await p.evaluate(() => ({ weak: document.getElementById('bWeak').classList.contains('danger'), big: document.getElementById('bBig').classList.contains('danger'), info: document.getElementById('info').textContent }))
+  expect(d.weak && d.big && /3\/3/.test(d.info) && /ブチ切れ/.test(d.info), 'ボタンの警告・怒りの数 ' + JSON.stringify(d))
+  await startRage(p); await peekRage(p, 'big'); await settle(p); await peekRage(p); await settle(p)
+  expect(await p.evaluate(() => urinal.G.state === 'play' && urinal.S.byId(urinal.G.sim, 1).rage === 3), '爆笑+ニヤッで切れた')
+  return r
+})
+await t('ブチ切れ男: 上限を超えるとゲームオーバー（演出中は操作できない・音・判子なし・もう一回で戻る・ステージへ）', async () => {
+  await startRage(p); for (let k = 0; k < 3; k++) { await peekRage(p); await settle(p) }
+  const s0 = await p.evaluate(() => ({ played: { slam: Snd.played.slam || 0, gush: Snd.played.gush || 0, pour: Snd.played.pour || 0 }, pos: urinal.G.sim.people[0].pos }))
+  await peekRage(p)
+  await p.waitForFunction(() => urinal.G.state === 'over', null, { timeout: 5000 })
+  // 演出中: 歩く・覗く・タップ・戻すが効かない
+  await p.evaluate(() => { urinal.doWalk(0); urinal.doPeek(1, 'weak') }); const xy = await p.evaluate(() => urinal.slotXY(0)); await p.mouse.click(xy.x, xy.y)
+  const mid = await p.evaluate(() => ({ st: urinal.G.state, pos: urinal.G.sim.people[0].pos, sel: urinal.G.sel, undo: document.getElementById('bUndo').disabled, weak: document.getElementById('bWeak').disabled, peeks: urinal.G.sim.peeks }))
+  expect(mid.st === 'over' && mid.pos === s0.pos && mid.sel == null && mid.undo && mid.weak && mid.peeks === 4, '演出中に操作できた ' + JSON.stringify(mid))
+  await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 10000 }); await p.waitForTimeout(300)
+  const r = await p.evaluate(s0 => ({ t: document.getElementById('sT').textContent, say: document.getElementById('sSay').textContent, stamps: getComputedStyle(document.getElementById('stamps')).display, hk: document.querySelectorAll('.hk.on').length, next: document.getElementById('bNext').textContent, tf: getComputedStyle(document.getElementById('sheet')).transform, slam: (Snd.played.slam || 0) - s0.played.slam, gush: (Snd.played.gush || 0) - s0.played.gush, pour: (Snd.played.pour || 0) - s0.played.pour, mute: window.__muteOk(), shot: window.__shot || 0 }), s0)
+  expect(r.t === '清掃中止' && r.stamps === 'none' && r.hk === 0 && r.next === 'ステージへ' && (r.tf === 'none' || r.tf === 'matrix(1, 0, 0, 1, 0, 0)'), '結果の文言・判子・傾き ' + JSON.stringify(r))
+  expect(r.slam >= 1 && r.gush >= 1 && r.pour >= 1 && r.mute, '音 ' + JSON.stringify(r))
+  await p.screenshot({ path: `${ROOT}/shots/over-res.png` })
+  // ステージへ
+  await p.click('#bNext'); expect(await p.evaluate(() => !document.getElementById('vStages').hidden), 'ステージ選びが開かない'); await p.click('#bStClose')
+  // もう一回
+  await p.click('#bAgain'); await p.waitForTimeout(200)
+  const a = await p.evaluate(() => ({ st: urinal.G.state, over: urinal.G.over, rage: urinal.S.byId(urinal.G.sim, 1).rage || 0, res: !document.getElementById('vRes').hidden, spill: urinal.G.spill, cls: document.getElementById('vRes').classList.contains('over') }))
+  expect(a.st === 'play' && !a.over && a.rage === 0 && !a.res && !a.spill && !a.cls, JSON.stringify(a))
+  // 爆笑2回でも切れる（2+2）。英語の文言
+  await peekRage(p, 'big'); await settle(p); await peekRage(p, 'big'); await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 10000 }); await p.waitForTimeout(200)
+  expect(await p.evaluate(() => urinal.G.over), '爆笑2回で切れない')
+  await p.evaluate(() => urinal.toTitle()); await p.click('#bLang'); await startRage(p); for (let k = 0; k < 3; k++) { await peekRage(p); await settle(p) } await peekRage(p)
+  await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 12000 }); await p.waitForTimeout(200)
+  const en = await p.evaluate(() => document.getElementById('sT').textContent + '|' + document.getElementById('bNext').textContent); expect(en === 'CLEANING HALTED|Stages', en)
+  await p.evaluate(() => urinal.toTitle()); await p.click('#bLang')
+  expect(!p.errs.length, p.errs.join('|')); return r
+})
+await t('おもらし: 上限の手前では起きない・前触れが出る・一時停止と演出中は時計が進まない・超えたらゲームオーバー・操作できない・音・もう一回・英語', async () => {
+  await startRage(p)
+  const lim = await p.evaluate(() => urinal.limitOf(urinal.G.stage)); expect(lim >= 100, 'limit ' + lim)
+  const w0 = await p.evaluate(() => { urinal.dbg.step(60); return { left: urinal.leakLeft(), st: urinal.G.state } })
+  expect(w0.left > lim - 5 && w0.st === 'play', '序盤から前触れ ' + JSON.stringify(w0))
+  const w1 = await p.evaluate(l => { urinal.G.clock = l - 30; urinal.dbg.step(60); const me = urinal.V[0]; return { left: urinal.leakLeft(), st: urinal.G.state, over: urinal.G.over } }, lim)
+  expect(w1.st === 'play' && !w1.over && w1.left < 30, '残り30秒 ' + JSON.stringify(w1))
+  await p.waitForTimeout(150); await p.screenshot({ path: `${ROOT}/shots/leak-warn.png` })
+  // 一時停止中は進まない
+  const c0 = await p.evaluate(() => { urinal.G.paused = true; const a = urinal.G.clock; urinal.dbg.step(60 * 20); const b = urinal.G.clock; urinal.G.paused = false; return [a, b] }); expect(c0[0] === c0[1], '一時停止で進んだ ' + c0)
+  // 演出中（覗いている間）は進まない
+  const c1 = await p.evaluate(() => { const a = urinal.G.clock; urinal.G.busy = 1; urinal.dbg.step(60 * 20); urinal.G.busy = 0; return [a, urinal.G.clock, urinal.G.state] }); expect(c1[0] === c1[1] && c1[2] === 'play', '演出中に進んだ ' + c1)
+  const s0 = await p.evaluate(() => ({ trickle: Snd.played.trickle || 0, pos: urinal.G.sim.people[0].pos }))
+  await p.evaluate(() => { urinal.dbg.step(60 * 40) })
+  await p.waitForFunction(() => urinal.G.state === 'over', null, { timeout: 5000 })
+  await p.evaluate(() => { urinal.doWalk(0); urinal.doPeek(1, 'weak') }); const xy = await p.evaluate(() => urinal.slotXY(0)); await p.mouse.click(xy.x, xy.y)
+  const mid = await p.evaluate(() => ({ st: urinal.G.state, pos: urinal.G.sim.people[0].pos, peeks: urinal.G.sim.peeks, over: urinal.G.over }))
+  expect(mid.st === 'over' && mid.over === 'leak' && mid.pos === s0.pos && mid.peeks === 0, '演出中に操作できた ' + JSON.stringify(mid))
+  await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 12000 }); await p.waitForTimeout(300)
+  const r = await p.evaluate(s0 => ({ t: document.getElementById('sT').textContent, say: document.getElementById('sSay').textContent, stamps: getComputedStyle(document.getElementById('stamps')).display, art2: getComputedStyle(document.getElementById('overArt2')).display, art1: getComputedStyle(document.getElementById('overArt')).display, next: document.getElementById('bNext').textContent, tf: getComputedStyle(document.getElementById('sheet')).transform, trickle: (Snd.played.trickle || 0) - s0.trickle, mute: window.__muteOk() }), s0)
+  expect(r.t === '我慢の限界' && r.t !== '清掃中止' && r.stamps === 'none' && r.art2 !== 'none' && r.art1 === 'none' && r.next === 'ステージへ' && (r.tf === 'none' || r.tf === 'matrix(1, 0, 0, 1, 0, 0)'), '文言・絵・傾き ' + JSON.stringify(r))
+  expect(r.trickle >= 1 && r.mute, '音 ' + JSON.stringify(r))
+  await p.screenshot({ path: `${ROOT}/shots/leak-res.png` })
+  await p.click('#bAgain'); await p.waitForTimeout(200)
+  const a = await p.evaluate(() => ({ st: urinal.G.state, over: urinal.G.over, clock: urinal.G.clock, res: !document.getElementById('vRes').hidden, spill: urinal.G.spill, cls: document.getElementById('vRes').className }))
+  expect(a.st === 'play' && !a.over && a.clock < 1 && !a.res && !a.spill && !/over|leak/.test(a.cls), JSON.stringify(a))
+  await p.evaluate(() => urinal.toTitle()); await p.click('#bLang'); await startRage(p); await p.evaluate(() => { urinal.G.clock = urinal.limitOf(urinal.G.stage) - 0.2 })
+  await p.waitForFunction(() => urinal.G.state === 'res', null, { timeout: 12000 }); await p.waitForTimeout(200)
+  const en = await p.evaluate(() => document.getElementById('sT').textContent + '|' + document.getElementById('sSay').textContent); expect(en === 'TOO LATE|Thought too long. Did not make it.', en)
+  await p.evaluate(() => urinal.toTitle()); await p.click('#bLang')
+  expect(!p.errs.length, p.errs.join('|')); return r
 })
 await t('戻す: 盤面・見た目が元に戻る。一時停止で時間が止まる', async () => {
   await p.evaluate(() => urinal.startStage(2)); await p.waitForTimeout(150)

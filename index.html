@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>URINAL KING｜男子トイレで隣を覗いて笑い、1つおきに並べる配置パズル</title>
-<meta name="description" content="男子トイレの小便器に、全員が1つおきに並ぶまで。隣のおじさんを覗き込んで笑い、空いた便器へ追いやる無料ブラウザパズル。気弱は逃げ、短気は怒り、筋肉は動かない。10ステージ。">
+<meta name="description" content="男子トイレの小便器に、全員が1つおきに並ぶまで。隣のおじさんを覗き込んで笑い、空いた便器へ追いやる無料ブラウザパズル。気弱は逃げ、短気は怒り、筋肉は動かない。笑いすぎるとブチ切れる男も。20ステージ。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="URINAL KING｜隣を覗いて笑って、1つおきに並べろ">
 <meta property="og:description" content="男子トイレで隣の人を覗き込んで笑い、全員を1つおきに並べる配置パズル。性格を読んで動かせ。">
@@ -84,6 +84,12 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .act .face .pu{stroke-width:1.6;opacity:.85}.act .face .mo{fill:#fff;fill-opacity:.95;stroke:#fff}.act .face .tr{fill:#bfe6ff;stroke:none}
 #bWeak{background:linear-gradient(180deg,#4d9be4,#2468b8)}
 #bBig{background:linear-gradient(180deg,#f0764a,#d4402a)}
+#bWeak.danger,#bBig.danger{outline:3px solid #fff;outline-offset:-3px;animation:dng .45s ease-in-out infinite alternate}
+@keyframes dng{from{filter:brightness(1)}to{filter:brightness(.55)}}
+#overArt,#overArt2{display:flex;align-items:center;justify-content:center;height:70px}
+#overArt svg,#overArt2 svg{height:100%;width:auto}
+#vRes:not(.over) #overArt,#vRes:not(.over) #overArt2,#vRes.leak #overArt,#vRes:not(.leak) #overArt2{display:none}
+#vRes.over #stamps{display:none}
 .act:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 1px 0 rgba(0,0,0,.38)}
 .act[disabled]{filter:grayscale(1) brightness(1.05);opacity:.5}
 .tool{width:46px;flex:none;border-radius:12px;background:linear-gradient(180deg,#f2f4f5,#c3cacd);box-shadow:inset 0 2px 0 #fff,0 2px 5px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
@@ -118,6 +124,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #howList li:before{content:counter(n);position:absolute;left:0;top:1px;width:27px;height:27px;border-radius:5px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
 #howList b{display:block;font-size:15px;margin-bottom:1px}
 #howList span{display:block;font-size:12.5px;line-height:1.5}
+@media (max-height:700px){#howList{gap:5px}#howList span{font-size:12px;line-height:1.35}#howList b{font-size:14px}#howList li{padding-left:34px}#howList li:before{width:24px;height:24px}}
 #howNote{margin:9px 0 0;font-size:11.5px;line-height:1.5;color:#3a4650}
 #howCredit{margin:6px 0 0;font-size:9.5px;line-height:1.4;opacity:.6}
 .bClose{margin:11px auto 0;height:44px;min-width:150px;padding:0 24px;font-size:16px;flex:none}
@@ -176,6 +183,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 <section id="vRes" class="view" hidden>
   <div id="sheet">
     <h2 id="sT"></h2><div class="sub" id="sSub"></div>
+    <div id="overArt" aria-hidden="true"><svg viewBox="0 0 120 70"><ellipse cx="60" cy="62" rx="52" ry="7" fill="#d6b016"/><ellipse cx="50" cy="60" rx="34" ry="3.5" fill="#f3dc5c"/><path d="M46 58L56 8h8l10 50z" fill="#f2c824" stroke="#7a5a00" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 20v22" stroke="#3a2a00" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="50" r="3.2" fill="#3a2a00"/></svg></div>
+    <div id="overArt2" aria-hidden="true"><svg viewBox="0 0 120 70"><ellipse cx="60" cy="62" rx="50" ry="6" fill="#d6b016"/><ellipse cx="52" cy="60" rx="32" ry="3" fill="#f3dc5c"/><circle cx="60" cy="30" r="24" fill="#f7f3e8" stroke="#143a6b" stroke-width="3.5"/><path d="M60 14v17l11 7" fill="none" stroke="#143a6b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 2v4" stroke="#143a6b" stroke-width="4" stroke-linecap="round"/></svg></div>
     <div id="stamps"><div class="hk">検</div><div class="hk">検</div><div class="hk">検</div></div>
     <div id="sSay"></div>
     <div id="ledger"></div>
@@ -218,9 +227,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   },12000);
 })();
 </script>
-<script src="support.js?v=4" data-ja="石けん" data-en="a bar of soap"></script>
-<script src="data.js?v=4"></script>
-<script src="sfx.js?v=4"></script>
-<script type="module" src="game.js?v=4"></script>
+<script src="support.js?v=6" data-ja="石けん" data-en="a bar of soap"></script>
+<script src="data.js?v=6"></script>
+<script src="sfx.js?v=6"></script>
+<script type="module" src="game.js?v=6"></script>
 </body>
 </html>

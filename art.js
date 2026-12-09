@@ -13,6 +13,7 @@ export const LOOK = {
   hot: { hs: 0.98, w: 1.04, top: '#e8c93a', top2: '#c4a41f', pants: '#2b2d33', shoe: '#c33a2a', hair: '#2a1a14', hairStyle: 'spiky', torso: 'jacket', arm: 'sleeve' },
   phone: { hs: 0.95, w: 0.96, top: '#7b8590', top2: '#5d6670', pants: '#2d3138', shoe: '#e8e8e8', hairStyle: 'phones', torso: 'hoodie', arm: 'sleeve', slump: 0.05 },
   muscle: { hs: 1.08, w: 1.06, top: '#f2f2ee', top2: '#c9c9c2', pants: '#20242b', shoe: '#e24a2a', hair: '#8a6a4a', hairStyle: 'buzz', torso: 'tank', arm: 'bare', towel: true },
+  rage: { hs: 1.0, w: 1.07, top: '#5f7f3d', top2: '#46612b', pants: '#2c2a26', shoe: '#6b4a2a', hair: '#1b1a1f', hairStyle: 'short', torso: 'jacket', arm: 'sleeve', band: true },
   king: { hs: 0.97, w: 1.04, top: '#b31b2a', top2: '#7e1019', pants: '#f2ead0', shoe: '#c9962f', hair: '#e8e2d2', hairStyle: 'crown', torso: 'cape', arm: 'sleeve' },
 }
 export function lookFor(type, id) {
@@ -23,6 +24,11 @@ export function lookFor(type, id) {
   if (type === 'timid') b.hairStyle = ['comb', 'messy'][r(2, 5)]
   if (type === 'player') b.skin = '#f0c8a2'
   return b
+}
+export function mix(h1, h2, a) {
+  const p = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255] }
+  const A = p(h1), B = p(h2), r = A.map((c, i) => Math.round(c + (B[i] - c) * a))
+  return '#' + r.map(v => v.toString(16).padStart(2, '0')).join('')
 }
 export function shade(hex, a) {
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255
@@ -116,15 +122,21 @@ export function drawPerson(ctx, o) {
   // 腕（上腕）
   for (const s of [-1, 1]) drawArm(s, armDefs[s < 0 ? 0 : 1] || 'front')
   // 首
-  ctx.fillStyle = shade(L.skin, -0.1); ctx.beginPath(); ctx.roundRect(-0.027 * H, headY + 0.03 * H, 0.054 * H, shY - headY - 0.01 * H, 4); ctx.fill()
+  ctx.fillStyle = mix(shade(L.skin, -0.1), '#d8281c', Math.min(1, (P.rageK || 0) * 0.95)); ctx.beginPath(); ctx.roundRect(-0.027 * H, headY + 0.03 * H, 0.054 * H, shY - headY - 0.01 * H, 4); ctx.fill()
   if (L.chain) { ctx.strokeStyle = '#f0c040'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, shY - 0.02 * H, 0.032 * H, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke() }
   // 頭
   ctx.save(); ctx.translate(0, shY - 0.03 * H); ctx.rotate((P.tilt || 0) + (P.turn || 0) * 0.08); ctx.translate(0, -(shY - 0.03 * H))
   const hx = (P.turn || 0) * 0.016 * H, rx = 0.066 * H, ry = 0.074 * H
   // 耳
-  ell(ctx, hx - rx * 0.98, headY + 0.008 * H, 0.014 * H, 0.022 * H, shade(L.skin, -0.05)); ell(ctx, hx + rx * 0.98, headY + 0.008 * H, 0.014 * H, 0.022 * H, shade(L.skin, -0.05))
-  ell(ctx, hx, headY, rx, ry, shade(L.skin, -0.04))
+  const hk = mix(shade(L.skin, -0.04), '#d8281c', (P.rageK || 0) * 0.6), ek = mix(shade(L.skin, -0.05), '#d8281c', (P.rageK || 0) * 0.85)
+  ell(ctx, hx - rx * 0.98, headY + 0.008 * H, 0.014 * H, 0.022 * H, ek); ell(ctx, hx + rx * 0.98, headY + 0.008 * H, 0.014 * H, 0.022 * H, ek)
+  ell(ctx, hx, headY, rx, ry, hk)
   hair(ctx, L, hx, headY, rx, ry, H, o)
+  if (L.band) { // はちまき（白に赤）。後ろ姿でも結び目が見える
+    ctx.strokeStyle = '#f4f1e6'; ctx.lineWidth = 0.026 * H; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.ellipse(hx, headY - 0.012 * H, rx * 1.01, ry * 0.5, 0, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke()
+    ctx.strokeStyle = '#d8281c'; ctx.lineWidth = 0.007 * H; ctx.beginPath(); ctx.ellipse(hx, headY - 0.012 * H, rx * 1.01, ry * 0.5, 0, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke()
+    ctx.fillStyle = '#f4f1e6'; for (const sg of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + sg * rx * 0.1, headY - 0.055 * H); ctx.lineTo(hx + sg * rx * 0.75, headY - 0.02 * H + Math.sin((o.t || 0) * 6 + sg) * 0.004 * H); ctx.lineTo(hx + sg * rx * 0.35, headY - 0.005 * H); ctx.closePath(); ctx.fill() }
+  }
   if (P.blush > 0) { ell(ctx, hx - rx * 0.9, headY + 0.015 * H, 0.016 * H, 0.03 * H, `rgba(220,60,50,${0.55 * P.blush})`); ell(ctx, hx + rx * 0.9, headY + 0.015 * H, 0.016 * H, 0.03 * H, `rgba(220,60,50,${0.55 * P.blush})`) }
   // 横顔のほほ（後ろ姿のまま、少し振り向いた時だけ）
   const tn = P.turn || 0

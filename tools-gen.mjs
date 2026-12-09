@@ -14,6 +14,17 @@ const specs = [
  { n:8, need:4, types:['normal','hot','timid'], ev:[{t:35,kind:'exit',id:1},{t:39,kind:'enter',id:20,type:'timid',pol:"polite"}], par:[3,9] },
  { n:8, need:4, types:['phone','cocky','muscle'], ev:[{t:40,kind:'exit',id:1},{t:44,kind:'enter',id:20,type:'normal',pol:'ky'}], par:[5,9] },
  { n:8, need:4, types:['muscle','hot','timid'], ev:[{t:45,kind:'exit',id:3},{t:49,kind:'enter',id:20,type:'king',pol:'ky'}], par:[6,10] },
+ { n:7, need:4, types:['rage','normal','timid'], ev:[], par:[4,6] },
+ { n:8, need:4, types:['rage','cocky','timid'], ev:[{t:40,kind:'exit',id:3},{t:44,kind:'enter',id:20,type:'normal',pol:'ky'}], par:[6,9] },
+ // 13〜20（v=6）。後半の難しい面。採った盤面は stages.js。2回の退場入場（17）は解析の状態が増えるので analyze の cap を 300000 に上げて探した。par は 12（7）より少し上の 9〜10
+ { n:8, need:4, types:['king','rage','timid'], ev:[], par:[7,9] },
+ { n:8, need:4, types:['phone','rage','cocky'], ev:[{t:40,kind:'exit',id:1},{t:44,kind:'enter',id:21,type:'normal',pol:'ky'}], par:[7,10] },
+ { n:8, need:4, types:['muscle','rage','hot'], ev:[{t:40,kind:'exit',id:3},{t:44,kind:'enter',id:23,type:'timid',pol:'polite'}], par:[7,10] },
+ { n:8, need:4, types:['muscle','cocky','phone'], ev:[{t:35,kind:'exit',id:1},{t:39,kind:'enter',id:21,type:'normal',pol:'ky'}], par:[7,12] },
+ { n:8, need:4, types:['timid','cocky','muscle','normal'], ev:[{t:35,kind:'exit',id:1},{t:39,kind:'enter',id:21,type:'normal',pol:'polite'},{t:60,kind:'exit',id:3},{t:64,kind:'enter',id:23,type:'timid',pol:'polite'}], par:[4,10] },
+ { n:8, need:4, types:['hot','muscle','cocky'], ev:[{t:35,kind:'exit',id:1},{t:39,kind:'enter',id:21,type:'normal',pol:'ky'}], par:[7,10] },
+ { n:8, need:4, types:['rage','phone','king'], ev:[{t:40,kind:'exit',id:1},{t:44,kind:'enter',id:21,type:'timid',pol:'ky'}], par:[8,12] },
+ { n:8, need:4, types:['king','rage','muscle'], ev:[{t:40,kind:'exit',id:2},{t:44,kind:'enter',id:22,type:'cocky',pol:'ky'}], par:[8,11] },
 ]
 let seed = +(process.env.SEED || 7); const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
 const only = process.argv[2] ? +process.argv[2] - 1 : null

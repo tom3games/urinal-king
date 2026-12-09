@@ -8,8 +8,12 @@ export const TYPES = {
   phone:  { weak: 0, big: 0 },    // スマホ男（笑っても動かない。時間で帰る）
   muscle: { weak: 0, big: 1 },    // 筋肉
   king:   { weak: 0, big: 2 },    // 王様（最後の客。マント）
+  rage:   { weak: 1, big: 2 },    // ブチ切れ男（動きは一般と同じ。覗かれるたびに怒りがたまり、限界を超えるとゲームオーバー）
 }
-export const TYPE_ORDER = ['timid', 'normal', 'cocky', 'hot', 'phone', 'muscle', 'king']
+export const TYPE_ORDER = ['timid', 'normal', 'cocky', 'hot', 'phone', 'muscle', 'king', 'rage']
+// ブチ切れ男の怒り。ニヤッ+1・爆笑+2。合計が RAGE_MAX を超える覗き方をするとブチ切れ（s.dead に本人の id が入り、その盤面は負け）
+export const RAGE_MAX = 3
+export const ANGER = { weak: 1, big: 2 }
 
 export function create(stage) {
   const people = [{ id: 0, type: 'player', pos: stage.player }]
@@ -34,6 +38,8 @@ export function dest(s, id, level) {
 }
 export function peek(s, id, level) {
   const x = dest(s, id, level); s.peeks++; if (level === 'big') s.big++
+  const rg = byId(s, id)
+  if (rg && rg.type === 'rage') { rg.rage = (rg.rage || 0) + ANGER[level]; if (rg.rage > RAGE_MAX) { s.dead = id; return { moved: false, burst: true, from: rg.pos, to: null } } }
   if (x == null) return { moved: false, from: byId(s, id).pos, to: null }
   const t = byId(s, id), from = t.pos; t.pos = x; return { moved: true, from, to: x }
 }
@@ -64,14 +70,14 @@ export function fire(s) {
 }
 
 // ---- 解けるかの全探索（検査用） ----
-const key = s => s.people.map(p => p.id + ':' + p.pos).sort().join(',') + '|' + s.ev
+const key = s => s.people.map(p => p.id + ':' + p.pos + (p.rage ? 'r' + p.rage : '')).sort().join(',') + '|' + s.ev
 export function analyze(stage, cap = 400000) {
   const s0 = create(stage), seen = new Map(), q = [], rev = new Map()
   seen.set(key(s0), { d: 0, s: s0 }); q.push(s0)
   const succ = s => {
     const out = [], me = byId(s, 0), o = occ(s)
     for (let i = 0; i < s.n; i++) if (o[i] == null) { const c = clone(s); walk(c, i); out.push(c) }
-    for (const p of s.people) if (p.id) for (const lv of ['weak', 'big']) { if (Math.abs(p.pos - me.pos) !== 1) continue; if (dest(s, p.id, lv) == null) continue; const c = clone(s); peek(c, p.id, lv); out.push(c) }
+    for (const p of s.people) if (p.id) for (const lv of ['weak', 'big']) { if (Math.abs(p.pos - me.pos) !== 1) continue; if (dest(s, p.id, lv) == null) continue; const c = clone(s); peek(c, p.id, lv); if (!c.dead) out.push(c) }
     if (canFire(s)) { const c = clone(s); fire(c); out.push(c) }
     return out
   }
@@ -99,7 +105,7 @@ export function plan(s0, cap = 200000) {
   const succ = s => {
     const out = [], me = byId(s, 0), o = occ(s)
     for (let i = 0; i < s.n; i++) if (o[i] == null) { const c = clone(s); walk(c, i); out.push([c, { t: 'walk', to: i }]) }
-    for (const p of s.people) if (p.id) for (const lv of ['weak', 'big']) { if (Math.abs(p.pos - me.pos) !== 1 || dest(s, p.id, lv) == null) continue; const c = clone(s); peek(c, p.id, lv); out.push([c, { t: 'peek', id: p.id, lv }]) }
+    for (const p of s.people) if (p.id) for (const lv of ['weak', 'big']) { if (Math.abs(p.pos - me.pos) !== 1 || dest(s, p.id, lv) == null) continue; const c = clone(s); peek(c, p.id, lv); if (!c.dead) out.push([c, { t: 'peek', id: p.id, lv }]) }
     if (canFire(s)) { const c = clone(s); fire(c); out.push([c, { t: 'fire' }]) }
     return out
   }
@@ -128,7 +134,7 @@ export function parHuman(stage, cap = 400000) {
     const go = (c, w) => { const ck = key(c), nd = d + w; if (dist.has(ck) && dist.get(ck) <= nd) return; dist.set(ck, nd); if (w === 0) dq.unshift([c, nd]); else dq.push([c, nd]) }
     if (canFire(s)) { const c = clone(s); fire(c); go(c, 0) }
     for (let i = 0; i < s.n; i++) if (o[i] == null) { const c = clone(s); walk(c, i); go(c, 1) }
-    for (const p of s.people) if (p.id && Math.abs(p.pos - me.pos) === 1) for (const lv of ['weak', 'big']) if (dest(s, p.id, lv) != null) { const c = clone(s); peek(c, p.id, lv); go(c, 1) }
+    for (const p of s.people) if (p.id && Math.abs(p.pos - me.pos) === 1) for (const lv of ['weak', 'big']) if (dest(s, p.id, lv) != null) { const c = clone(s); peek(c, p.id, lv); if (!c.dead) go(c, 1) }
   }
   return best
 }

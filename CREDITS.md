@@ -26,3 +26,9 @@
 - snd/haha3.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
 - snd/haha4.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
 - snd/haha5.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/gush1.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/gush2.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/pour.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0
+- snd/slam.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/slam2.mp3: 75 CC0 breaking / falling / hit sfx / rubberduck / CC0
+- snd/trickle.mp3: 40 CC0 water / splash / slime SFX / rubberduck / CC0

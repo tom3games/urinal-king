@@ -1,10 +1,13 @@
 // URINAL KING 本体。盤面の規則は sim.js、絵は art.js、ステージ表は stages.js
-import * as S from './sim.js?v=4'
-import { STAGES } from './stages.js?v=4'
-import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=4'
+import * as S from './sim.js?v=6'
+import { STAGES } from './stages.js?v=6'
+import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=6'
 
 const $ = id => document.getElementById(id)
-const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3]
+const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 10]
+// 我慢の上限（秒）。時計は覗く・歩く演出中と一時停止中は進まず、戻すでも戻らない。par に見合う長さ＋たっぷり余裕
+const limitOf = i => 100 + (PARS[i] || 6) * 25
+const leakLeft = () => limitOf(G.stage) - G.clock
 const TIME_SCALE = 1.6          // stages.js の秒数に掛ける（ゆっくり進める）
 const SITE = 'https://tom3games.com/play/urinal-king/'
 const SAVE_KEY = 'urinalKing1'
@@ -26,13 +29,14 @@ Snd.def({
   step: [snd('step1'), snd('step2'), snd('step3')], squeak: [snd('squeak1'), snd('squeak2')], slap: [snd('slap1'), snd('slap2')],
   cough: snd('cough'), sneeze: snd('sneeze'), win: snd('win'), lose: snd('lose'), ding: snd('ding'),
   gig: [snd('gigA'), snd('gigB'), snd('gigC')], fufu: [1, 2, 3, 4, 5].map(i => snd('fufu' + i)), haha: [1, 2, 3, 4, 5].map(i => snd('haha' + i)), grn: [snd('grn_01'), snd('grn_02'), snd('grn_03')],
+  gush: [snd('gush1'), snd('gush2')], pour: snd('pour'), trickle: snd('trickle'), slam: [snd('slam'), snd('slam2')],
 })
 Snd.setMute(!!save.muted)
 const SND_FILES = [...new Set(Object.values(Snd.files).flat())]
 
 // ---------------- 状態 ----------------
 const cv = $('cv'), ctx = cv.getContext('2d')
-const G = { state: 'load', stage: 0, sim: null, sel: null, gt: 0, paused: false, hist: [], busy: 0, epoch: 0, speed: 1, hintStep: 0, clear: null, fx: [], timers: [], amb: 2, t: 0, stars: 0 }
+const G = { state: 'load', stage: 0, sim: null, sel: null, gt: 0, paused: false, hist: [], busy: 0, epoch: 0, speed: 1, hintStep: 0, clear: null, fx: [], timers: [], amb: 2, t: 0, stars: 0, over: false, clock: 0, shake: 0, flash: 0, spill: null, ct: 0, phase: '' }
 const V = {}            // id -> 見た目
 let L = null            // レイアウト
 let bgCache = null, bgKey = ''
@@ -44,7 +48,7 @@ function run(fn) { const ep = G.epoch; G.busy++; return fn().catch(e => { if (e 
 // ---------------- レイアウト ----------------
 function layout() {
   const W = innerWidth, H = innerHeight
-  const playing = G.state === 'play' || G.state === 'res' || G.state === 'clear'
+  const playing = G.state === 'play' || G.state === 'res' || G.state === 'clear' || G.state === 'over'
   const n = playing && G.sim ? G.sim.n : 6
   let top, bottom
   if (playing) { top = $('hud').getBoundingClientRect().bottom + 20; bottom = $('ctl').getBoundingClientRect().top - 8 }
@@ -60,21 +64,23 @@ const cx = i => L.x0 + (i + 0.5) * L.sw
 // ---------------- 人の見た目 ----------------
 function mkV(p) {
   const look = lookFor(p.type, p.id)
-  return { id: p.id, type: p.type, look, slot: p.pos, x: 0, yoff: 0, scale: 1, t: Math.random() * 10, an: null, walk: null, phase: 0, shiv: 0, nextShiv: 2 + Math.random() * 6, face: 0 }
+  return { id: p.id, type: p.type, look, slot: p.pos, x: 0, yoff: 0, scale: 1, t: Math.random() * 10, an: null, walk: null, phase: 0, shiv: 0, nextShiv: 2 + Math.random() * 6, face: 0, rage: 0, ox: 0, oy: 0, rot: 0 }
 }
 function syncVisuals() {
   const ids = new Set(G.sim.people.map(p => p.id))
   for (const id in V) if (!ids.has(+id)) delete V[id]
-  for (const p of G.sim.people) { if (!V[p.id]) V[p.id] = mkV(p); const v = V[p.id]; v.slot = p.pos; v.x = cx(p.pos); v.yoff = 0; v.an = null; v.walk = null; v.scale = 1 }
+  for (const p of G.sim.people) { if (!V[p.id]) V[p.id] = mkV(p); const v = V[p.id]; v.slot = p.pos; v.x = cx(p.pos); v.yoff = 0; v.an = null; v.walk = null; v.scale = 1; v.rage = p.rage || 0; v.ox = v.oy = v.rot = 0 }
 }
 const Hof = v => 3.9 * L.u * v.look.hs
-const ARM_DEF = { player: 'front', timid: 'front', normal: 'front', cocky: 'akimbo', hot: 'fist', phone: 'phone', muscle: 'front', king: 'front' }
+const ARM_DEF = { player: 'front', timid: 'front', normal: 'front', cocky: 'akimbo', hot: 'fist', phone: 'phone', muscle: 'front', king: 'front', rage: 'front' }
 const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x)
 
 function poseOf(v) {
   const H = Hof(v), a = v.an, def = ARM_DEF[v.type], P = { arms: [def, def], bob: Math.sin(v.t * 1.7 + v.id) * 0.0016 * H, lean: 0, turn: 0, tilt: 0, shake: 0, blush: 0, grin: 0, hunch: 0, sy: 1, walk: 0, cape: 0 }
   if (v.type === 'phone') { P.hunch = 0.012; P.tilt = 0.06 }
   if (v.type === 'timid') P.hunch = 0.012
+  if (v.type === 'rage') { const lv = v.rage || 0; P.rageK = Math.min(1, lv / 3); P.shake = Math.sin(v.t * 46) * 0.0016 * Math.min(3, lv) * H; if (lv >= 2) P.arms = ['fist', 'fist']; if (lv >= 3) P.lean = Math.sin(v.t * 9) * 0.015 }
+  if (v.id === 0 && G.state === 'play' && G.sim) { const left = leakLeft(), k = Math.max(0, Math.min(1, 1 - left / 45)); if (k > 0) { P.walk = v.walk ? P.walk : v.t * (9 + 8 * k); P.bob = -Math.abs(Math.sin(v.t * (7 + 6 * k))) * 0.008 * H * k; P.hunch = 0.02 * k; P.blush = 0.5 * k; if (left < 10) { P.shake = Math.sin(v.t * 60) * 0.005 * H; P.tilt = Math.sin(v.t * 23) * 0.05 } else P.shake = Math.sin(v.t * 40) * 0.002 * H * k } }
   if (v.shiv > 0) { P.shake = Math.sin(v.t * 70) * 0.004 * H; P.bob -= 0.004 * H }
   if (v.walk) { P.walk = v.phase; P.bob = -Math.abs(Math.sin(v.phase)) * 0.012 * H; P.arms = def === 'fist' ? ['fist', 'fist'] : ['front', 'front'] }
   if (!a) return P
@@ -100,16 +106,18 @@ function poseOf(v) {
     else if (ty === 'phone') { P.tilt = -0.1 * e; P.blush = 0 }
     else if (ty === 'muscle') { P.arms = ['flex', 'flex']; P.sy = 1 + 0.025 * e; P.shake = Math.sin(tt * 35) * 0.003 * H; P.blush = 0.3 * e }
     else if (ty === 'king') { P.arms = ['up', 'up']; P.cape = e; P.tilt = -0.14 * e; P.blush = 0 }
+    else if (ty === 'rage') { const lv = Math.min(3, v.rage || 0); P.turn = tw * 0.9 * e; P.tilt = tw * 0.08; P.blush = 0.4 + 0.2 * lv; P.shake = Math.sin(tt * 45) * 0.0022 * lv * H; P.arms = lv >= 2 ? ['fist', 'fist'] : ['front', 'front']; P.rageK = lv / 3 }
     if (a.stuck) { P.shake = Math.sin(tt * 45) * 0.006 * H }
   } else if (k === 'relief') { P.tilt = -0.12 * e; P.hunch = -0.012 * e; P.bob = Math.sin(tt * 3 + v.id) * 0.004 * H; P.arms = [def === 'phone' ? 'front' : def, def === 'phone' ? 'front' : def] }
   else if (k === 'warn') { P.shake = Math.sin(v.t * 60) * 0.004 * H }
+  else if (k === 'pose') Object.assign(P, a.p)
   return P
 }
 
 // ---------------- 演出（効果） ----------------
 const FXT = {
-  ja: { weak: ['クスッ', 'ぷぷっ', 'ニヤ…'], big: ['ブハッ!', 'ガハハ!', 'ギャハハ!'], timid: 'ひっ!', normal: 'えっ?', cocky: 'ふっ', hot: 'ムカッ!', phone: '…', muscle: 'ムキッ', king: 'ほう', stuck: 'ぐぬぬ', phoneIgn: '(無視)' },
-  en: { weak: ['heh', 'pfft', 'hehe'], big: ['HA!', 'BWAHA!', 'HAHAHA!'], timid: 'eek!', normal: 'huh?', cocky: 'heh', hot: 'GRR!', phone: '...', muscle: 'FLEX', king: 'hm?', stuck: 'argh', phoneIgn: '' },
+  ja: { weak: ['クスッ', 'ぷぷっ', 'ニヤ…'], big: ['ブハッ!', 'ガハハ!', 'ギャハハ!'], timid: 'ひっ!', normal: 'えっ?', cocky: 'ふっ', hot: 'ムカッ!', phone: '…', muscle: 'ムキッ', king: 'ほう', rage: ['ピクッ', 'ムカッ', 'イラァッ'], stuck: 'ぐぬぬ', phoneIgn: '(無視)' },
+  en: { weak: ['heh', 'pfft', 'hehe'], big: ['HA!', 'BWAHA!', 'HAHAHA!'], timid: 'eek!', normal: 'huh?', cocky: 'heh', hot: 'GRR!', phone: '...', muscle: 'FLEX', king: 'hm?', rage: ['twitch', 'grr', 'ARGH'], stuck: 'argh', phoneIgn: '' },
 }
 function headPos(v) { const H = Hof(v); return { x: v.x + (v.look && 0), y: L.fy + v.yoff - 0.93 * H * (v.scale || 1) } }
 function popText(v, txt, col = '#fff', size = 17, up = 0.0) {
@@ -123,6 +131,7 @@ function emit(k, v, n = 1) {
     if (k === 'steam') G.fx.push({ k, x: h.x + (Math.random() - 0.5) * 0.1 * H, y: h.y - 0.05 * H, vy: -45, life: 0.8, t: 0 })
     if (k === 'tear') G.fx.push({ k, x: h.x + (Math.random() < 0.5 ? -1 : 1) * 0.09 * H, y: h.y, vx: (Math.random() - 0.5) * 70, vy: -60, life: 0.7, t: 0 })
     if (k === 'dust') G.fx.push({ k, x: v.x + (Math.random() - 0.5) * 0.2 * H, y: L.fy + v.yoff, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 12, life: 0.45, t: 0 })
+    if (k === 'drop') G.fx.push({ k, x: v.x + (Math.random() - 0.5) * 0.14 * Hof(v), y: L.fy - 0.05 * L.u, vx: (Math.random() - 0.5) * 260, vy: -(260 + Math.random() * 520), life: 0.9 + Math.random() * 0.5, t: 0, r: 2.4 + Math.random() * 3.2 })
     if (k === 'star') G.fx.push({ k, x: h.x + (Math.random() - 0.5) * 0.4 * H, y: h.y + Math.random() * 0.2 * H, vy: -20, life: 0.9, t: 0 })
   }
 }
@@ -130,8 +139,9 @@ function drawFx() {
   for (const f of G.fx) {
     const p = f.t / f.life, a = 1 - p * p
     ctx.globalAlpha = Math.max(0, a)
-    if (f.k === 'text') { const sc = 0.7 + 0.5 * Math.min(1, f.t * 9); ctx.save(); ctx.translate(f.x, f.y); ctx.scale(sc, sc); ctx.font = `900 ${f.size}px "Hiragino Sans",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#143a6b'; ctx.strokeText(f.txt, 0, 0); ctx.fillStyle = f.col; ctx.fillText(f.txt, 0, 0); ctx.restore() }
+    if (f.k === 'text') { const sc = (f.big ? 1 : 0.7) + (f.big ? 0.25 : 0.5) * Math.min(1, f.t * 9); ctx.save(); ctx.translate(f.x, f.y); if (f.rot) ctx.rotate(f.rot); ctx.scale(sc, sc); ctx.font = `900 ${f.size}px "Hiragino Sans",system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = f.big ? 7 : 4; ctx.strokeStyle = f.edge || '#143a6b'; ctx.strokeText(f.txt, 0, 0); ctx.fillStyle = f.col; ctx.fillText(f.txt, 0, 0); ctx.restore() }
     else if (f.k === 'sweat' || f.k === 'tear') { ctx.fillStyle = '#8fd4ff'; ctx.beginPath(); ctx.ellipse(f.x, f.y, 2.2, 3.4, 0, 0, 6.3); ctx.fill() }
+    else if (f.k === 'drop') { ctx.globalAlpha = Math.max(0, 1 - p * p * 0.6); ctx.fillStyle = '#f6dc3c'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(f.x - f.r * 0.3, f.y - f.r * 0.3, f.r * 0.35, 0, 6.3); ctx.fill() }
     else if (f.k === 'steam') { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(f.x, f.y, 3 + p * 6, 0, 6.3); ctx.fill() }
     else if (f.k === 'dust') { ctx.fillStyle = 'rgba(240,235,220,.8)'; ctx.beginPath(); ctx.arc(f.x, f.y, 2 + p * 4, 0, 6.3); ctx.fill() }
     else if (f.k === 'star') { ctx.fillStyle = '#fff6b0'; ctx.beginPath(); const r = 3 + (1 - p) * 3; for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4, rr = i % 2 ? r * 0.4 : r; ctx.lineTo(f.x + Math.cos(an) * rr, f.y + Math.sin(an) * rr) } ctx.closePath(); ctx.fill() }
@@ -162,6 +172,7 @@ function reactSfx(v, big) {
   else if (t === 'muscle') { Snd.play('grn', { vol: 0.8, rate: 0.55 }) }
   else if (t === 'cocky') Snd.play('grn', { vol: 0.55, rate: 0.75 })
   else if (t === 'king') Snd.play('ding', { vol: 0.35, rate: 0.7 })
+  else if (t === 'rage') { Snd.play('grn', { vol: 0.5 + 0.15 * (v.rage || 1), rate: 0.85 - 0.08 * (v.rage || 1) }); if ((v.rage || 0) >= 3) Snd.play('slap', { vol: 0.5, rate: 0.6, delay: 0.08 }) }
   else if (t === 'phone') { /* 無視 */ }
   else Snd.play('grn', { vol: 0.6, rate: 1.0 })
 }
@@ -186,13 +197,15 @@ async function playPeek(me, tv, lv, to) {
   laughSfx(big); addMarks(me, big); popText(me, FXT[lang][big ? 'big' : 'weak'][Math.floor(Math.random() * 3)], big ? '#ffd34d' : '#fff', big ? 22 : 17)
   if (big) emit('tear', me, 3)
   await sleep(0.3)
+  if (tv.type === 'rage' && tv.rageNext != null) { tv.rage = tv.rageNext; tv.rageNext = null }
   tv.an = { k: 'react', dir: -d, t: 0, dur: 0.35, stuck: to == null }
   reactSfx(tv, big)
-  const tx = FXT[lang][tv.type] || ''
+  let tx = FXT[lang][tv.type] || ''; if (Array.isArray(tx)) tx = tx[Math.max(0, Math.min(tx.length, tv.rage || 1) - 1)]
   if (to == null && tv.type !== 'phone') popText(tv, FXT[lang].stuck, '#ffb4a8', 16)
   else popText(tv, tx, '#fff', 16)
   if (tv.type === 'timid' || tv.type === 'normal') emit('sweat', tv, 2)
   if (tv.type === 'hot') { emit('steam', tv, 4); await sleep(0.2); emit('steam', tv, 3) }
+  if (tv.type === 'rage' && (tv.rage || 0) >= 2) { emit('steam', tv, tv.rage * 2); await sleep(0.2); emit('steam', tv, 3) }
   await sleep(big ? 0.55 : 0.4)
   if (me.an) me.an = null
   if (to != null) {
@@ -204,11 +217,97 @@ async function playPeek(me, tv, lv, to) {
   } else { await sleep(0.3); tv.an = null }
 }
 
+
+// ---------------- ブチ切れ（ゲームオーバー） ----------------
+// 時間で進む区間。dur 秒（早送りの倍率を含む演出時計 G.ct で測る）。fn(0..1)
+async function tween(dur, fn) {
+  const t0 = G.ct
+  for (;;) { await sleep(1 / 60); const p = Math.min(1, (G.ct - t0) / dur); fn(p); if (p >= 1) return }
+}
+function bigText(txt, x, y, size, col, edge, life = 0.9, rot = 0) { G.fx.push({ k: 'text', big: true, x, y, vy: -18, life, t: 0, txt, col, edge, size, rot }) }
+async function playBurst(me, tv, lv) {
+  const big = lv === 'big', d = Math.sign(tv.x - me.x) || 1, H = Hof(me), Ht = Hof(tv), ja = lang === 'ja'
+  // 覗いて笑う。今までと同じ
+  me.an = { k: 'lean', dir: d, t: 0, dur: 0.26 }; await sleep(0.28)
+  me.an = { k: 'laugh', dir: d, big, var: 0, t: 0, dur: 99 }
+  laughSfx(big); addMarks(me, big); popText(me, FXT[lang][big ? 'big' : 'weak'][Math.floor(Math.random() * 3)], big ? '#ffd34d' : '#fff', big ? 22 : 17)
+  await sleep(0.35)
+  G.state = 'over'; G.over = 'rage'; G.sel = null; G.phase = 'turn'; G.over = 'rage'; updCtl(); hideHint(); layoutSoon()
+  const x0 = me.x, pose = (v, p) => { v.an = { k: 'pose', t: 0, dur: 99, p } }
+  // 1 振り向く。怒りが満タンになり、体が真っ赤に震える
+  tv.rage = 4
+  const fury = { turn: d * -0.95, blush: 1, rageK: 1, arms: ['fist', 'fist'], shake: 0, lean: 0 }
+  pose(tv, fury); me.an = { k: 'pose', t: 0, dur: 99, p: { turn: d * 0.95, arms: ['shield', 'shield'], blush: 0.5, grin: 0 } }
+  Snd.play('grn', { vol: 1, rate: 0.5 }); Snd.play('slap', { vol: 0.8, rate: 0.5, delay: 0.1 })
+  bigText(ja ? 'ブチッ!!' : 'SNAP!!', tv.x, headPos(tv).y - 0.12 * Ht, Math.min(40, L.sw * 0.9 + 14), '#ff4b3a', '#4a0d08', 0.8)
+  emit('steam', tv, 10)
+  await tween(0.55, p => { fury.shake = Math.sin(p * 90) * 0.012 * Ht; if (Math.random() < 0.3) emit('steam', tv, 1) })
+  // 2 つかんで持ち上げる（頭の上で横向きに）
+  G.phase = 'lift'
+  const tgt = { ox: tv.x - me.x, oy: -(1.1 * Ht - 0.45 * H) }
+  Snd.play('squeak', { vol: 0.6, rate: 1.7 }); Snd.play('step', { vol: 0.35, rate: 0.7 })
+  const held = { turn: 0, arms: ['up', 'up'], shake: 0, blush: 0.5 }; me.an = { k: 'pose', t: 0, dur: 99, p: held }
+  await tween(0.55, p => { const e = ease(p); me.ox = tgt.ox * e; me.oy = tgt.oy * e; me.rot = d * 1.5 * e; fury.arms = ['up', 'up']; fury.lean = 0.12 * d * e; held.shake = Math.sin(p * 120) * 0.006 * H })
+  // 3 ぐっと反らして溜める
+  G.phase = 'hold'
+  Snd.play('slap', { vol: 0.35, rate: 1.4 })
+  await tween(0.22, p => { fury.shake = Math.sin(p * 140) * 0.01 * Ht; fury.lean = d * (0.12 + 0.08 * p); held.shake = Math.sin(p * 140) * 0.008 * H })
+  // 4 叩きつける
+  G.phase = 'slam'
+  const end = { ox: 0, oy: 0.39 * H }
+  await tween(0.14, p => { const e = p * p; me.ox = tgt.ox + (end.ox - tgt.ox) * e; me.oy = tgt.oy + (end.oy - tgt.oy) * e; me.rot = d * (1.5 + 0.07 * e); fury.lean = d * (0.2 - 0.5 * e) })
+  G.shake = 26; G.flash = 0.55; held.sy = 0.82; held.arms = ['front', 'front']; held.shake = 0
+  Snd.play('slam', { vol: 1 }); Snd.play('slam', { vol: 0.8, rate: 0.7, delay: 0.04 }); Snd.duck && Snd.duck(0.25, 1.6)
+  emit('dust', me, 10); for (let i = 0; i < 6; i++) emit('star', me, 1)
+  bigText(ja ? 'ドゴォッ!!' : 'WHAM!!', Math.min(L.W - 70, Math.max(70, me.x)), L.fy - 2.4 * L.u, Math.min(46, L.W * 0.13), '#fff6b0', '#143a6b', 0.55, -0.12)
+  await sleep(0.14)   // 一瞬の止め絵
+  // 5 床から黄色い液体が噴き上がる
+  G.phase = 'geyser'
+  G.spill = { x: me.x, t: 0, h: 0 }
+  Snd.play('gush', { vol: 1 }); Snd.play('pour', { vol: 0.9, delay: 0.1 }); Snd.play('gush', { vol: 0.8, delay: 0.45, rate: 0.9 })
+  bigText(ja ? 'ジョバーッ!!' : 'SPLOOOSH!!', L.W / 2, L.fy - 3.4 * L.u, Math.min(44, L.W * 0.12), '#ffe94a', '#6a4a00', 1.5, 0.06)
+  await tween(1.35, p => {
+    G.spill.t = p; G.spill.h = Math.min(1, p * 5) * (1 - ease((p - 0.72) / 0.28)) * (0.88 + 0.12 * Math.sin(p * 60))
+    emit('drop', me, p < 0.78 ? 4 : 1)
+    me.oy = end.oy - (0.5 * H) * Math.sin(Math.min(1, p / 0.8) * Math.PI) * (p < 0.8 ? 1 : 0)
+    me.rot = d * (1.57 + 0.5 * Math.sin(p * 11) * (1 - p))
+    fury.lean = -d * 0.12; fury.arms = ['fist', 'fist']; fury.shake = Math.sin(p * 80) * 0.004 * Ht
+  })
+  me.oy = end.oy; me.rot = d * 1.57
+  await sleep(0.3)
+  G.phase = 'end'
+  await sleep(0.25)
+  showOver('rage')
+}
+
+// ---------------- おもらし（時間切れのゲームオーバー） ----------------
+// 噴き上がるブチ切れと違い、静かに足元へ広がる。時計は演出中・一時停止中は進まない
+async function startLeak() {
+  if (G.state !== 'play' || G.busy) return
+  G.state = 'over'; G.over = 'leak'; G.sel = null; G.phase = 'leakfreeze'; updCtl(); hideHint(); layoutSoon()
+  const me = V[0]
+  await run(async () => {
+    const hold = { arms: ['shield', 'shield'], hunch: 0.04, blush: 0.9, shake: 0, sy: 0.97 }
+    me.an = { k: 'pose', t: 0, dur: 99, p: hold }
+    Snd.play('squeak', { vol: 0.5, rate: 1.6 })
+    await tween(0.8, p => { hold.shake = Math.sin(p * 120) * 0.004 * Hof(me) * (1 - p * 0.7) })
+    G.phase = 'leak'; hold.shake = 0
+    G.spill = { x: me.x, t: 0, h: 0, leak: true }
+    Snd.play('trickle', { vol: 0.8 })
+    await tween(3.2, p => { G.spill.t = p })
+    G.phase = 'end'
+    await sleep(0.7)
+    showOver('leak')
+  })
+}
+
 async function doPeek(id, lv) {
   if (G.busy || G.state !== 'play') return
   G.hist.push({ sim: S.clone(G.sim), gt: G.gt }); updUndo()
   G.sel = null; hideHint()
   const me = V[0], tv = V[id], r = S.peek(G.sim, id, lv)
+  if (r.burst) { await run(() => playBurst(me, tv, lv)); return }
+  if (tv.type === 'rage') tv.rageNext = S.byId(G.sim, id).rage || 0
   await run(async () => { await playPeek(me, tv, lv, r.to) ; })
   afterAction()
 }
@@ -270,12 +369,12 @@ async function clearSeq() {
 
 // ---------------- 画面 ----------------
 function show(id, on) { $(id).hidden = !on }
-function setState(s) { G.state = s; show('vTitle', s === 'title'); show('vPlay', s === 'play' || s === 'clear'); show('vRes', s === 'res'); layoutSoon() }
+function setState(s) { G.state = s; show('vTitle', s === 'title'); show('vPlay', s === 'play' || s === 'clear' || s === 'over'); show('vRes', s === 'res'); layoutSoon() }
 let layoutNeed = true; const layoutSoon = () => { layoutNeed = true }
 
 function startStage(i) {
   G.epoch++; G.timers.length = 0; G.busy = 0
-  G.stage = i; const st = STAGES[i]; G.sim = S.create(st); G.sim.events = st.events.map(e => ({ ...e, t: e.t * TIME_SCALE })); G.sel = null; G.gt = 0; G.hist = []; G.fx.length = 0; G.paused = false
+  G.stage = i; const st = STAGES[i]; G.sim = S.create(st); G.sim.events = st.events.map(e => ({ ...e, t: e.t * TIME_SCALE })); G.sel = null; G.gt = 0; G.hist = []; G.fx.length = 0; G.paused = false; G.over = false; G.clock = 0; $('vRes').classList.remove('over', 'leak'); G.spill = null; G.shake = 0; G.flash = 0; G.phase = ''
   for (const id in V) delete V[id]
   $('plN').textContent = String(i + 1).padStart(2, '0'); $('plS').textContent = T.stage
   setState('play'); layout(); syncVisuals()
@@ -286,6 +385,7 @@ function startStage(i) {
 }
 function showResult(stars, act) {
   const i = G.stage, sim = G.sim
+  G.over = false; $('vRes').classList.remove('over', 'leak')
   setState('res')
   $('sT').textContent = T.sTitle; $('sSub').textContent = T.sSub(i + 1)
   document.querySelectorAll('.hk').forEach((h, k) => h.classList.toggle('on', k < stars))
@@ -296,6 +396,21 @@ function showResult(stars, act) {
   $('bAgain').textContent = T.again
   G.shotBlob = null; makeShot(i, stars, rows).then(b => { G.shotBlob = b; window.__shot = b ? b.size : 0 })
   Snd.play('ding', { vol: 0.3 })
+}
+
+function showOver(kind) {
+  G.over = kind; $('vRes').classList.add('over'); $('vRes').classList.toggle('leak', kind === 'leak')
+  setState('res'); fillOver()
+  G.shotBlob = null
+  Snd.play('lose', { vol: 0.5 })
+}
+function fillOver() {
+  const i = G.stage, sim = G.sim
+  const lk = G.over === 'leak'; $('sT').textContent = lk ? T.lT : T.oT; $('sSub').textContent = T.sSub(i + 1); $('sSay').textContent = lk ? T.lSay : T.oSay
+  const rows = [sim.peeks, sim.big, sim.moves, PARS[i]]
+  $('ledger').innerHTML = T.led.map((l, k) => `<span>${l}</span><b>${rows[k]}</b>`).join('')
+  document.querySelectorAll('.hk').forEach(h => h.classList.remove('on'))
+  $('bNext').hidden = false; $('bNext').textContent = T.toStages; $('bAgain').textContent = T.again
 }
 
 // 共有用の画像（清掃点検表）
@@ -333,10 +448,13 @@ function updCtl() {
   const info = $('info'), si = selInfo(), bw = $('bWeak'), bb = $('bBig')
   bw.innerHTML = ICO_SMIRK + `<span>${T.weak}</span>`; bb.innerHTML = ICO_ROAR + `<span>${T.big}</span>`
   const busy = G.busy > 0 || G.state !== 'play'
+  bw.classList.remove('danger'); bb.classList.remove('danger')
   if (!si) { info.className = 'idle'; info.textContent = T.idle; bw.disabled = bb.disabled = true; updUndo(); return }
   const ty = si.t.type, tab = S.TYPES[ty]
-  info.className = ''; info.innerHTML = `<span class="tag">${T.types[ty]}</span><span>${si.adj ? T.rule(ty, tab.weak, tab.big) : T.farInfo}</span>`
+  info.className = ''; info.innerHTML = `<span class="tag">${T.types[ty]}${ty === 'rage' ? ' ' + Math.min(3, si.t.rage || 0) + '/' + S.RAGE_MAX : ''}</span><span>${si.adj ? T.rule(ty, tab.weak, tab.big) : T.farInfo}</span>`
   bw.disabled = bb.disabled = !si.adj || busy
+  const dg = lv => ty === 'rage' && si.adj && (si.t.rage || 0) + S.ANGER[lv] > S.RAGE_MAX
+  bw.classList.toggle('danger', dg('weak')); bb.classList.toggle('danger', dg('big'))
   updUndo()
 }
 function updHint() {
@@ -386,9 +504,9 @@ $('bRetry').onclick = () => { pause(false); startStage(G.stage) }
 $('bToTitle').onclick = () => { pause(false); toTitle() }
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') pause(true) })
 $('bAgain').onclick = () => { Snd.init(); startStage(G.stage) }
-$('bNext').onclick = () => { Snd.init(); startStage(Math.min(STAGES.length - 1, G.stage + 1)) }
+$('bNext').onclick = () => { Snd.init(); if (G.over) { buildStages(); show('vStages', true); return } startStage(Math.min(STAGES.length - 1, G.stage + 1)) }
 $('bPost').onclick = () => {
-  const text = T.share(G.stage + 1, G.stars)
+  const text = G.over ? (G.over === 'leak' ? T.shareLeak : T.shareOver)(G.stage + 1) : T.share(G.stage + 1, G.stars)
   const file = G.shotBlob && typeof File === 'function' ? new File([G.shotBlob], 'urinal-king.png', { type: 'image/png' }) : null
   if (file && navigator.canShare && TOUCH && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text + '\n' + SITE }).catch(() => {}); return }
   window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE), '_blank', 'noopener')
@@ -407,13 +525,14 @@ function applyLang() {
   $('tS').textContent = T.sub; $('bStart').textContent = T.start; $('bStagesT').textContent = T.stages; $('bHowT').textContent = T.how
   $('bLang').textContent = lang === 'ja' ? 'EN' : 'JA'
   const n = save.stars.filter(s => s > 0).length; $('bestT').textContent = n ? T.best(n) : T.bestNone
-  $('howT').textContent = T.howT; $('howList').innerHTML = [T.how1, T.how2, T.how3, T.how4].map(h => `<li><b>${h[0]}</b><span>${h[1]}</span></li>`).join('')
+  $('howT').textContent = T.howT; $('howList').innerHTML = [T.how1, T.how2, T.how3, T.how4, T.how5, T.how6].map(h => `<li><b>${h[0]}</b><span>${h[1]}</span></li>`).join('')
   $('howNote').textContent = T.howNote; $('bHowClose').textContent = T.close; $('bStClose').textContent = T.close
   $('stT').textContent = T.stagesT; $('paT').textContent = T.pauseT; $('bResume').textContent = T.resume; $('bRetry').textContent = T.retry; $('bToTitle').textContent = T.toTitle
   $('plS').textContent = T.stage; $('loadT').textContent = T.loading
   $('howCredit').textContent = 'SFX: rubberduck, bart, AntumDeluge, Kenney, PWL, stilgar, Neo139, Nocturnal_Vanguard, crueltyinc (CC0 / PD)'
-  if (G.state === 'play' || G.state === 'clear') { updCtl(); updHint(); updDoor() }
-  if (G.state === 'res') { $('sT').textContent = T.sTitle; $('sSub').textContent = T.sSub(G.stage + 1); $('sSay').textContent = T.say[G.stars]; const r = [G.sim.peeks, G.sim.big, G.sim.moves, PARS[G.stage]]; $('ledger').innerHTML = T.led.map((l, k) => `<span>${l}</span><b>${r[k]}</b>`).join(''); $('bNext').textContent = T.next; $('bAgain').textContent = T.again }
+  if (G.state === 'play' || G.state === 'clear' || G.state === 'over') { updCtl(); updHint(); updDoor() }
+  if (G.state === 'res' && G.over) fillOver()
+  else if (G.state === 'res') { $('sT').textContent = T.sTitle; $('sSub').textContent = T.sSub(G.stage + 1); $('sSay').textContent = T.say[G.stars]; const r = [G.sim.peeks, G.sim.big, G.sim.moves, PARS[G.stage]]; $('ledger').innerHTML = T.led.map((l, k) => `<span>${l}</span><b>${r[k]}</b>`).join(''); $('bNext').textContent = T.next; $('bAgain').textContent = T.again }
   buildStages()
 }
 function buildStages() {
@@ -429,7 +548,7 @@ $('bHow').onclick = () => { Snd.init(); show('vHow', true) }
 $('bHowClose').onclick = () => show('vHow', false)
 $('bStages').onclick = () => { Snd.init(); buildStages(); show('vStages', true) }
 $('bStClose').onclick = () => show('vStages', false)
-function toTitle() { G.epoch++; G.timers.length = 0; G.busy = 0; G.sim = null; for (const id in V) delete V[id]; setState('title'); applyLang(); layout(); titleSetup(); Snd.loop('amb', snd('amb'), 0.3) }
+function toTitle() { G.epoch++; G.timers.length = 0; G.busy = 0; G.sim = null; G.over = false; G.spill = null; G.shake = 0; G.flash = 0; $('vRes').classList.remove('over', 'leak'); for (const id in V) delete V[id]; setState('title'); applyLang(); layout(); titleSetup(); Snd.loop('amb', snd('amb'), 0.3) }
 
 // ---------------- タイトルの飾り（核の動きを見せる） ----------------
 let tsim = null
@@ -462,11 +581,15 @@ function update(dt) {
   G.t += dt
   // 待ち時間（演出の台本）
   const sp = G.paused ? 0 : G.speed * (window.__fast ? 4 : 1)
+  G.ct += dt * sp
+  if (G.shake > 0) G.shake = G.shake < 0.4 ? 0 : G.shake * Math.pow(0.004, dt)
+  if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 2.4)
   for (let i = G.timers.length - 1; i >= 0; i--) { const tm = G.timers[i]; tm.t -= dt * sp; if (tm.t <= 0) { G.timers.splice(i, 1); if (tm.ep !== G.epoch) tm.rej(CANCEL); else tm.res() } }
   if (G.paused) return
   for (const id in V) {
     const v = V[id]; v.t += dt * sp
     if (v.an) v.an.t += dt * sp
+    if (v.type === 'rage' && (v.rage || 0) >= 2 && (G.state === 'play') && Math.random() < dt * (v.rage - 1) * 2.2) emit('steam', v, 1)
     if (v.shiv > 0) v.shiv -= dt
     else { v.nextShiv -= dt; if (v.nextShiv <= 0) { v.shiv = 0.35; v.nextShiv = 4 + Math.random() * 7 } }
     if (v.walk) {
@@ -475,18 +598,65 @@ function update(dt) {
       v.phase += dt * sp * 15
     } else if (!v.walk) { v.x = cx(v.slot) }
   }
-  for (const f of G.fx) { f.t += dt; if (f.vx) f.x += f.vx * dt; if (f.vy) f.y += f.vy * dt; if (f.k === 'sweat' || f.k === 'tear') f.vy += 110 * dt }
+  for (const f of G.fx) { f.t += dt; if (f.vx) f.x += f.vx * dt; if (f.vy) f.y += f.vy * dt; if (f.k === 'sweat' || f.k === 'tear') f.vy += 110 * dt; if (f.k === 'drop') f.vy += 1100 * dt }
   G.fx = G.fx.filter(f => f.t < f.life)
   if (G.state === 'play') {
     // 時間の経過（演出の最中・選んでいる最中も進めるが、演出中は止める）
     if (!G.busy) {
-      G.gt += dt
+      G.gt += dt; G.clock += dt
+      if (G.clock >= limitOf(G.stage)) { startLeak(); return }
       const e = S.nextEvent(G.sim)
       if (e && G.gt >= e.t && S.canFire(G.sim)) doEvent()
       updDoor()
     }
   }
   G.amb -= dt; if (G.amb <= 0) { G.amb = 14 + Math.random() * 14; const r = Math.random(); if (G.state !== 'load') { if (r < 0.4) Snd.play('flush', { vol: 0.22, dest: 'muf' }); else if (r < 0.7) Snd.play('cough', { vol: 0.2 }); else if (r < 0.85) Snd.play('sneeze', { vol: 0.2 }) } }
+}
+
+// ブチ切れ男の怒りメーター（頭の上）。絵だけで見せる。3まで入ると大きく点滅（次に笑うと切れる）
+function drawRageMeter(v) {
+  const lvl = Math.min(3, v.rage || 0), h = headPos(v), H = Hof(v), r = Math.max(3.2, Math.min(5.5, L.sw * 0.085))
+  const y = h.y - 0.17 * H - (G.sel === v.id && G.state === 'play' ? 20 : 0) - (v.id === 0 ? 20 : 0) - 8, x = v.x, full = lvl >= 3
+  const pulse = full ? 0.5 + 0.5 * Math.sin(G.t * 16) : 1
+  for (let i = 0; i < 3; i++) {
+    const px = x + (i - 1) * r * 2.5, on = i < lvl
+    ctx.globalAlpha = on && full ? 0.55 + 0.45 * pulse : 1
+    ctx.fillStyle = on ? '#ff3b2a' : 'rgba(255,255,255,.55)'; ctx.strokeStyle = '#4a0d08'; ctx.lineWidth = 1.6
+    const rr = r * (on && full ? 1 + 0.25 * pulse : 1)
+    ctx.beginPath(); ctx.arc(px, y, rr, 0, 6.3); ctx.fill(); ctx.stroke()
+  }
+  if (lvl >= 1) { // 怒りマーク（四つの角）
+    const R = r * (1.5 + lvl * 0.9) * (full ? 1 + 0.22 * pulse : 1), cx0 = x + r * 3.6 + R * 0.4, cy0 = y - R * 0.9
+    ctx.globalAlpha = full ? 0.6 + 0.4 * pulse : 1; ctx.strokeStyle = '#ff3b2a'; ctx.lineWidth = Math.max(2, R * 0.22); ctx.lineCap = 'round'
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { ctx.beginPath(); ctx.moveTo(cx0 + sx * R * 0.95, cy0 + sy * R * 0.3); ctx.quadraticCurveTo(cx0 + sx * R * 0.35, cy0 + sy * R * 0.35, cx0 + sx * R * 0.3, cy0 + sy * R * 0.95); ctx.stroke() }
+  }
+  ctx.globalAlpha = 1
+}
+
+// 我慢メーター（プレイヤーの頭の上のしずく）。怒りメーターの赤い丸と違い、青いしずくが下から満ちる
+function drawLeakMeter(v) {
+  const left = leakLeft(), k = Math.max(0, Math.min(1, 1 - left / 60)); if (k <= 0) return
+  const h = headPos(v), H = Hof(v), w = Math.max(10, Math.min(15, L.sw * 0.3)), hh = w * 1.5, x = v.x, y = h.y - 0.16 * H - 34
+  const blink = left < 10 ? 0.5 + 0.5 * Math.sin(G.t * 18) : 1, sh = left < 10 ? Math.sin(G.t * 50) * 1.5 : 0
+  const path = () => { ctx.beginPath(); ctx.moveTo(x + sh, y - hh); ctx.bezierCurveTo(x + sh + w * 0.15, y - hh * 0.55, x + sh + w, y - hh * 0.3, x + sh + w, y + hh * 0.2); ctx.arc(x + sh, y + hh * 0.2, w, 0, Math.PI); ctx.bezierCurveTo(x + sh - w, y - hh * 0.3, x + sh - w * 0.15, y - hh * 0.55, x + sh, y - hh) }
+  ctx.save(); ctx.globalAlpha = 0.45 + 0.55 * blink; path(); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill()
+  ctx.save(); path(); ctx.clip(); const fh = (hh + w * 1.2) * k, bot = y + hh * 0.2 + w; ctx.fillStyle = left < 10 ? '#1c7fe0' : '#3aa8f0'; ctx.fillRect(x - w * 1.2, bot - fh, w * 2.4, fh); ctx.restore()
+  path(); ctx.strokeStyle = '#0c3a78'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore()
+}
+// 噴き上がった液体の水たまりと柱
+function drawPuddle() {
+  const sp = G.spill; if (!sp) return
+  const k = sp.leak ? 1 - Math.pow(1 - sp.t, 2) : 1 - Math.pow(1 - Math.min(1, sp.t * 1.25), 3), wmax = sp.leak ? Math.min(L.W * 0.4, L.sw * 2.3) : L.W * 0.62, y = L.fy + 0.16 * L.u, ry = Math.max(8, Math.min(L.u * 0.5, (L.H - y) * 0.45)) * (0.4 + 0.6 * k)
+  ctx.save(); ctx.fillStyle = sp.leak ? 'rgba(222,186,34,.8)' : 'rgba(214,176,22,.92)'; ctx.beginPath(); ctx.ellipse(sp.x, y, 10 + wmax * k, ry, 0, 0, 6.3); ctx.fill()
+  ctx.fillStyle = 'rgba(255,235,110,.75)'; ctx.beginPath(); ctx.ellipse(sp.x - wmax * k * 0.12, y - ry * 0.18, (10 + wmax * k) * 0.78, ry * 0.55, 0, 0, 6.3); ctx.fill()
+  ctx.restore()
+}
+function drawJet() {
+  const sp = G.spill; if (!sp || sp.h <= 0.01) return
+  const hh = sp.h * 2.1 * L.u * 3.9 * 0.55, w = 0.2 * L.u * 3.9 * 0.55, x = sp.x, y0 = L.fy + 0.1 * L.u
+  const g = ctx.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, '#e0b814'); g.addColorStop(0.45, '#fbe95a'); g.addColorStop(1, '#d2a410')
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w, y0); ctx.quadraticCurveTo(x - w * 0.55, y0 - hh * 0.55, x - w * 0.22, y0 - hh); ctx.quadraticCurveTo(x, y0 - hh - w * 0.5, x + w * 0.22, y0 - hh); ctx.quadraticCurveTo(x + w * 0.55, y0 - hh * 0.55, x + w, y0); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.ellipse(x - w * 0.3, y0 - hh * 0.5, w * 0.12, hh * 0.38, 0.05, 0, 6.3); ctx.fill()
 }
 
 function render() {
@@ -496,6 +666,7 @@ function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   const key = [W, H, L.fy | 0, L.u | 0, L.top | 0, dpr, G.state === 'title'].join()
   if (key !== bgKey) { bgCache = document.createElement('canvas'); bgCache.width = cv.width; bgCache.height = cv.height; const b = bgCache.getContext('2d'); b.setTransform(dpr, 0, 0, dpr, 0, 0); drawBackground(b, W, H, L.fy, L.u, L.top, { head: L.fy - 4.5 * L.u - L.top, noDeco: G.state === 'title' }); bgKey = key }
+  ctx.save(); if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake)
   ctx.drawImage(bgCache, 0, 0, W, H)
   const n = L.n, occ = new Set(Object.values(V).map(v => v.slot))
   const glow = new Set(Object.values(V).filter(v => v.type === 'phone').map(v => v.slot))
@@ -503,14 +674,16 @@ function render() {
     drawUrinal(ctx, cx(i), L.fy - 0.0 * L.u, L.u, { glow: glow.has(i) })
     if (!occ.has(i) && (G.state === 'play')) { ctx.fillStyle = 'rgba(255,255,255,.16)'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx(i) + s * 0.17 * L.u, L.fy + 0.1 * L.u, 0.11 * L.u, 0.2 * L.u, 0.1 * s, 0, 6.3); ctx.fill() } }
   }
+  drawPuddle()
   // 選択中の行き先
   const si = G.state === 'play' ? selInfo() : null
   if (si && si.adj) {
     const m = new Map(); if (si.w != null) m.set(si.w, ['weak']); if (si.b != null) { m.set(si.b, [...(m.get(si.b) || []), 'big']) }
     const pulse = 0.65 + 0.35 * Math.sin(G.t * 6)
     for (const [slot, lvs] of m) lvs.forEach((lv, k) => {
+      const bad = si.t.type === 'rage' && (si.t.rage || 0) + S.ANGER[lv] > S.RAGE_MAX
       const x = cx(slot), y = L.fy + 0.42 * L.u + k * 21, txt = lv === 'weak' ? T.weak : T.big, w = Math.min(L.sw - 2, 50)
-      ctx.globalAlpha = pulse; ctx.fillStyle = lv === 'weak' ? '#2468b8' : '#d4402a'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 9, w, 18, 9); ctx.fill()
+      ctx.globalAlpha = bad ? 1 : pulse; ctx.fillStyle = bad ? '#6a0d0d' : lv === 'weak' ? '#2468b8' : '#d4402a'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 9, w, 18, 9); ctx.fill()
       ctx.beginPath(); ctx.moveTo(x - 4, y - 8); ctx.lineTo(x, y - 13); ctx.lineTo(x + 4, y - 8); ctx.fill()
       ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.font = '800 11px "Hiragino Sans",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + 0.5)
     })
@@ -524,9 +697,13 @@ function render() {
     let ring = null
     if (G.state === 'play') { if (v.id === 0) ring = 'rgba(255,214,77,.95)'; else if (G.sel === v.id) ring = 'rgba(255,255,255,.95)' }
     if (v.id === 0 && G.state === 'title') ring = null
-    ctx.save(); if (sc !== 1) { ctx.translate(v.x, L.fy + v.yoff); ctx.scale(sc, sc); ctx.translate(-v.x, -(L.fy + v.yoff)) }
-    drawPerson(ctx, { x: v.x, y: L.fy + v.yoff, u: L.u, look: v.look, pose: P, t: v.t, ring })
+    const px = v.x + (v.ox || 0), py = L.fy + v.yoff + (v.oy || 0)
+    ctx.save(); if (sc !== 1) { ctx.translate(px, py); ctx.scale(sc, sc); ctx.translate(-px, -py) }
+    if (v.rot) { const pv = py - 0.45 * Hof(v); ctx.translate(px, pv); ctx.rotate(v.rot); ctx.translate(-px, -pv) }
+    drawPerson(ctx, { x: px, y: py, u: L.u, look: v.look, pose: P, t: v.t, ring })
     ctx.restore()
+    if (v.id === 0 && G.state === 'play' && !v.walk) drawLeakMeter(v)
+    if (v.type === 'rage' && (G.state === 'play' || G.state === 'over' || G.state === 'res') && v.rage < 4) drawRageMeter(v)
     if (v.id === 0 && G.state === 'play' && !v.walk) { const h = headPos(v), y = h.y - 0.16 * Hof(v) + Math.sin(G.t * 4) * 2; ctx.fillStyle = '#ffd34d'; ctx.strokeStyle = '#143a6b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(v.x - 7, y - 10); ctx.lineTo(v.x + 7, y - 10); ctx.lineTo(v.x, y); ctx.closePath(); ctx.stroke(); ctx.fill() }
     if (G.state === 'play' && G.sel === v.id && !v.walk) { const h = headPos(v), y = h.y - 0.16 * Hof(v) + Math.sin(G.t * 6) * 2; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#143a6b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(v.x - 7, y - 10); ctx.lineTo(v.x + 7, y - 10); ctx.lineTo(v.x, y); ctx.closePath(); ctx.stroke(); ctx.fill() }
     if (exitWarn && exitWarn.id === v.id && G.state === 'play' && !v.walk) {
@@ -535,7 +712,10 @@ function render() {
       if (p > 0.75 && !v.an && v.shiv <= 0) v.shiv = 0.3
     }
   }
+  drawJet()
   drawFx()
+  ctx.restore()
+  if (G.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flash})`; ctx.fillRect(0, 0, W, H) }
 }
 
 let last = performance.now(), acc = 0
@@ -559,7 +739,7 @@ async function boot() {
   window.__urinalReady = true
 }
 window.urinal = {
-  S, G, V, STAGES, PARS, get L() { return L }, startStage, tapSlot, doPeek, doWalk, toTitle, save, get lang() { return lang },
+  S, G, V, STAGES, PARS, limitOf, leakLeft, get L() { return L }, startStage, tapSlot, doPeek, doWalk, toTitle, save, get lang() { return lang },
   slotXY: i => ({ x: cx(i), y: L.fy - 1.6 * L.u }),
   dbg: { pause: () => { G.paused = true }, resume: () => { G.paused = false }, step: n => { for (let i = 0; i < n; i++) update(1 / 60) } },
 }
