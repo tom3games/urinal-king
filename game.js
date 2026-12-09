@@ -1,7 +1,7 @@
 // URINAL KING 本体。盤面の規則は sim.js、絵は art.js、ステージ表は stages.js
-import * as S from './sim.js?v=8'
-import { STAGES } from './stages.js?v=8'
-import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=8'
+import * as S from './sim.js?v=9'
+import { STAGES } from './stages.js?v=9'
+import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=9'
 
 const $ = id => document.getElementById(id)
 const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 10]
