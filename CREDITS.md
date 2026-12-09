@@ -1,0 +1,18 @@
+- snd/flush.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/amb.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/door_in.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/door_out.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/step1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/step2.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/step3.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/squeak1.mp3: Squeak toy sounds / bart / CC0
+- snd/squeak2.mp3: Squeak toy sounds / bart / CC0
+- snd/slap1.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/slap2.mp3: Thwack Sounds / AntumDeluge / CC0
+- snd/cough.mp3: File:Man coughing.ogg / stilgar / Public domain
+- snd/sneeze.mp3: File:Sneeze.ogg / Neo139 / CC0
+- snd/win.mp3: 85 Short music jingles / Kenney / CC0
+- snd/lose.mp3: 85 Short music jingles / Kenney / CC0
+- snd/ding.mp3: Bell dings/chimes / PWL / CC0
+- snd/grn_01〜03.mp3: Little Grunts / crueltyinc / CC0
+- snd/gigA〜C.mp3（切り出し）: Group giggling / Nocturnal_Vanguard / CC0

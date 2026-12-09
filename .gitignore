@@ -1,0 +1,8 @@
+.DS_Store
+PROGRESS.md
+node_modules
+shots/
+tools/og-*.png
+snd/drip.mp3
+snd/stall.mp3
+verify-common.mjs
