@@ -52,8 +52,8 @@ function layout() {
   if (G.state === 'res') bottom = H * 0.9
   top = Math.max(0, top); bottom = Math.max(top + 120, bottom)
   const avail = bottom - top, fy = bottom - Math.max(26, avail * 0.1)
-  const sw = (W - 20) / n, u = Math.min(sw * 0.88, (fy - top - 14) / 4.45)
-  L = { W, H, n, sw, x0: 10, u, fy, top, bottom }
+  const sw = (W - 28) / n, u = Math.min(sw * 0.88, (fy - top - 14) / 4.45)
+  L = { W, H, n, sw, x0: 14, u, fy, top, bottom }
 }
 const cx = i => L.x0 + (i + 0.5) * L.sw
 
