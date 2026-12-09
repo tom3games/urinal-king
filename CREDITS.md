@@ -16,3 +16,13 @@
 - snd/ding.mp3: Bell dings/chimes / PWL / CC0
 - snd/grn_01〜03.mp3: Little Grunts / crueltyinc / CC0
 - snd/gigA〜C.mp3（切り出し）: Group giggling / Nocturnal_Vanguard / CC0
+- snd/fufu1.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/fufu2.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/fufu3.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/fufu4.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/fufu5.mp3: Laughter and clearing voice / ezwa（Wikimedia Commons） / Public domain
+- snd/haha1.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/haha2.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/haha3.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/haha4.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0
+- snd/haha5.mp3: Maniacal Laughter Pack 1 / Nocturnal_Vanguard / CC0

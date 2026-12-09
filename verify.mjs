@@ -190,9 +190,13 @@ await t('日本語・英語の切替で画面の文言が変わる・保存さ�
 })
 await t('音: 笑うと音が呼ばれる・実際は無音（muteOk）・ループが鳴る', async () => {
   await p.evaluate(() => urinal.startStage(0)); await p.waitForTimeout(150)
-  const adj = await p.evaluate(() => urinal.G.sim.people.find(x => x.id).pos); await tapSlot(p, adj); await p.click('#bWeak'); await settle(p)
-  const r = await p.evaluate(() => ({ gig: Snd.played.gig || 0, mute: window.__muteOk(), loops: Snd.playing().length }))
-  expect(r.gig >= 1 && r.mute, JSON.stringify(r)); return r
+  const adj = await p.evaluate(() => urinal.G.sim.people.find(x => x.id).pos); await tapSlot(p, adj)
+  const r0 = await p.evaluate(() => ({ fufu: Snd.played.fufu || 0, haha: Snd.played.haha || 0 }))
+  await p.click('#bWeak'); await settle(p)
+  const r = await p.evaluate(r0 => ({ fufu: (Snd.played.fufu || 0) - r0.fufu, haha: (Snd.played.haha || 0) - r0.haha, mute: window.__muteOk(), loops: Snd.playing().length }), r0)
+  expect(r.fufu >= 1 && r.haha === 0 && r.mute, 'ニヤッは含み笑いだけ ' + JSON.stringify(r))
+  const btn = await p.evaluate(() => [...document.querySelectorAll('#bWeak,#bBig')].map(b => ({ svg: b.querySelectorAll('svg.face').length, small: b.querySelectorAll('small').length, t: b.textContent.trim() })))
+  expect(btn.every(b => b.svg === 1 && b.small === 0) && btn[0].t === 'ニヤッ' && btn[1].t === '爆笑', 'ボタンは顔の絵と名前だけ ' + JSON.stringify(btn)); return r
 })
 await t('結果の画像が作られる（共有）', async () => { const n = await p.evaluate(() => window.__shot || 0); expect(n > 20000, 'shot ' + n); return n })
 await t('エラーが出ない（通し全体）', async () => { expect(p.errs.length === 0, p.errs.join('|')) })

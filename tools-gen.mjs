@@ -9,11 +9,11 @@ const specs = [
  { n:6, need:3, types:['timid','normal'], ev:[], par:[2,4] },
  { n:6, need:3, types:['cocky','normal'], ev:[], par:[3,5] },
  { n:7, need:4, types:['hot','timid','normal'], ev:[], par:[4,7] },
- { n:7, need:4, types:['phone','normal','timid'], ev:[{t:40,kind:'exit',id:1},{t:55,kind:'enter',id:20,type:'normal',pol:'polite'}], par:[3,9] },
+ { n:7, need:4, types:['phone','normal','timid'], ev:[{t:40,kind:'exit',id:1},{t:44,kind:'enter',id:20,type:'normal',pol:'polite'}], par:[3,9] },
  { n:8, need:4, types:['muscle','cocky','timid'], ev:[], par:[3,10] },
- { n:8, need:4, types:['normal','hot','timid'], ev:[{t:35,kind:'exit',id:1},{t:55,kind:'enter',id:20,type:'timid',pol:"polite"}], par:[3,9] },
- { n:8, need:4, types:['phone','cocky','muscle'], ev:[{t:40,kind:'exit',id:1},{t:60,kind:'enter',id:20,type:'normal',pol:'ky'}], par:[5,9] },
- { n:8, need:4, types:['muscle','hot','timid'], ev:[{t:45,kind:'exit',id:3},{t:65,kind:'enter',id:20,type:'king',pol:'ky'}], par:[6,10] },
+ { n:8, need:4, types:['normal','hot','timid'], ev:[{t:35,kind:'exit',id:1},{t:39,kind:'enter',id:20,type:'timid',pol:"polite"}], par:[3,9] },
+ { n:8, need:4, types:['phone','cocky','muscle'], ev:[{t:40,kind:'exit',id:1},{t:44,kind:'enter',id:20,type:'normal',pol:'ky'}], par:[5,9] },
+ { n:8, need:4, types:['muscle','hot','timid'], ev:[{t:45,kind:'exit',id:3},{t:49,kind:'enter',id:20,type:'king',pol:'ky'}], par:[6,10] },
 ]
 let seed = +(process.env.SEED || 7); const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
 const only = process.argv[2] ? +process.argv[2] - 1 : null

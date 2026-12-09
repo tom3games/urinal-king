@@ -1,7 +1,7 @@
 // URINAL KING 本体。盤面の規則は sim.js、絵は art.js、ステージ表は stages.js
-import * as S from './sim.js?v=3'
-import { STAGES } from './stages.js?v=3'
-import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=3'
+import * as S from './sim.js?v=4'
+import { STAGES } from './stages.js?v=4'
+import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=4'
 
 const $ = id => document.getElementById(id)
 const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3]
@@ -25,7 +25,7 @@ Snd.def({
   amb: snd('amb'), flush: snd('flush'), doorIn: snd('door_in'), doorOut: snd('door_out'),
   step: [snd('step1'), snd('step2'), snd('step3')], squeak: [snd('squeak1'), snd('squeak2')], slap: [snd('slap1'), snd('slap2')],
   cough: snd('cough'), sneeze: snd('sneeze'), win: snd('win'), lose: snd('lose'), ding: snd('ding'),
-  gig: [snd('gigA'), snd('gigB'), snd('gigC')], grn: [snd('grn_01'), snd('grn_02'), snd('grn_03')],
+  gig: [snd('gigA'), snd('gigB'), snd('gigC')], fufu: [1, 2, 3, 4, 5].map(i => snd('fufu' + i)), haha: [1, 2, 3, 4, 5].map(i => snd('haha' + i)), grn: [snd('grn_01'), snd('grn_02'), snd('grn_03')],
 })
 Snd.setMute(!!save.muted)
 const SND_FILES = [...new Set(Object.values(Snd.files).flat())]
@@ -146,7 +146,15 @@ function addMarks(v, big) { const h = headPos(v); G.fx.push({ k: 'marks', x: h.x
 
 // ---------------- 音の小道具 ----------------
 const stepSfx = v => Snd.play('step', { vol: 0.28, jitter: 0.1 })
-function laughSfx(big) { if (big) { Snd.play('gig', { vol: 0.95, rate: 0.9 }); Snd.play('gig', { vol: 0.6, rate: 1.05, delay: 0.22 }) } else Snd.play('gig', { vol: 0.55, rate: 1.18 }) }
+// ニヤッ＝ふふ程度の短い含み笑い。爆笑＝3つの型（いきなり爆笑／ふふ…からの爆笑／爆笑にくすくすが重なる）を毎回ランダムに
+function laughSfx(big) {
+  const r = Math.random, rt = () => 0.92 + r() * 0.14
+  if (!big) { Snd.play('fufu', { vol: 0.45 + r() * 0.2, rate: rt() }); return }
+  const k = r()
+  if (k < 0.34) Snd.play('haha', { vol: 0.95, rate: rt() })
+  else if (k < 0.67) { Snd.play('fufu', { vol: 0.5, rate: rt() }); Snd.play('haha', { vol: 0.95, rate: rt(), delay: 0.42 }) }
+  else { Snd.play('haha', { vol: 0.9, rate: rt() }); Snd.play('gig', { vol: 0.4, rate: 0.9, delay: 0.3 }) }
+}
 function reactSfx(v, big) {
   const t = v.type
   if (t === 'timid') Snd.play('squeak', { vol: 0.7, rate: 1.1 })
@@ -311,6 +319,9 @@ async function makeShot(i, stars, rows) {
 }
 
 // ---------------- 操作盤 ----------------
+// ボタンの顔（絵文字は使わず SVG で描く）。ニヤッ＝半目と片側だけ上がる口、爆笑＝への字の目と大きく開いた口と涙
+const ICO_SMIRK = '<svg class="face" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M8.8 12.6h5.2M18.2 12.6h5.2"/><path d="M10.2 14.2q1.4.9 2.8 0M19.6 14.2q1.4.9 2.8 0" class="pu"/><path d="M11 21.2q5.6 1.9 10.4-3.4"/><path d="M21.2 16.9l1.5.5"/></svg>'
+const ICO_ROAR = '<svg class="face" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M8.6 13.6l2.7-2.4 2.7 2.4M18 13.6l2.7-2.4 2.7 2.4"/><path class="mo" d="M9.4 17.6h13.2q-.9 7.4-6.6 7.4t-6.6-7.4z"/><path class="tr" d="M4.2 14.4q-1.9 3 0 4.4 1.9-1.4 0-4.4zM27.8 14.4q-1.9 3 0 4.4 1.9-1.4 0-4.4z"/></svg>'
 function updUndo() { $('bUndo').disabled = !G.hist.length || G.busy > 0 || G.state !== 'play' }
 function selInfo() {
   if (G.sel == null || !G.sim) return null
@@ -320,13 +331,11 @@ function selInfo() {
 }
 function updCtl() {
   const info = $('info'), si = selInfo(), bw = $('bWeak'), bb = $('bBig')
-  bw.innerHTML = `${T.weak}<small>&nbsp;</small>`; bb.innerHTML = `${T.big}<small>&nbsp;</small>`
+  bw.innerHTML = ICO_SMIRK + `<span>${T.weak}</span>`; bb.innerHTML = ICO_ROAR + `<span>${T.big}</span>`
   const busy = G.busy > 0 || G.state !== 'play'
   if (!si) { info.className = 'idle'; info.textContent = T.idle; bw.disabled = bb.disabled = true; updUndo(); return }
   const ty = si.t.type, tab = S.TYPES[ty]
   info.className = ''; info.innerHTML = `<span class="tag">${T.types[ty]}</span><span>${si.adj ? T.rule(ty, tab.weak, tab.big) : T.farInfo}</span>`
-  const sub = (d, step, f) => !si.adj ? '&nbsp;' : step === 0 ? (lang === 'ja' ? '反応なし' : 'no reaction') : f(d == null ? null : Math.abs(d - si.t.pos))
-  bw.innerHTML = `${T.weak}<small>${sub(si.w, tab.weak, T.weakSub)}</small>`; bb.innerHTML = `${T.big}<small>${sub(si.b, tab.big, T.bigSub)}</small>`
   bw.disabled = bb.disabled = !si.adj || busy
   updUndo()
 }

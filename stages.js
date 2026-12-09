@@ -7,9 +7,9 @@ export const STAGES = [
   {"n": 6, "need": 3, "player": 3, "npcs": [{"type": "timid", "pos": 2}, {"type": "normal", "pos": 1}], "events": []},
   {"n": 6, "need": 3, "player": 0, "npcs": [{"type": "cocky", "pos": 4}, {"type": "normal", "pos": 3}], "events": []},
   {"n": 7, "need": 4, "player": 5, "npcs": [{"type": "hot", "pos": 2}, {"type": "timid", "pos": 1}, {"type": "normal", "pos": 3}], "events": []},
-  {"n": 7, "need": 4, "player": 0, "npcs": [{"type": "phone", "pos": 2}, {"type": "normal", "pos": 5}, {"type": "timid", "pos": 4}], "events": [{"t": 40, "kind": "exit", "id": 1}, {"t": 55, "kind": "enter", "id": 20, "type": "normal", "pol": "polite"}]},
+  {"n": 7, "need": 4, "player": 0, "npcs": [{"type": "phone", "pos": 2}, {"type": "normal", "pos": 5}, {"type": "timid", "pos": 4}], "events": [{"t": 40, "kind": "exit", "id": 1}, {"t": 44, "kind": "enter", "id": 20, "type": "normal", "pol": "polite"}]},
   {"n": 8, "need": 4, "player": 0, "npcs": [{"type": "muscle", "pos": 7}, {"type": "cocky", "pos": 6}, {"type": "timid", "pos": 5}], "events": []},
-  {"n": 8, "need": 4, "player": 1, "npcs": [{"type": "normal", "pos": 3}, {"type": "hot", "pos": 5}, {"type": "timid", "pos": 4}], "events": [{"t": 35, "kind": "exit", "id": 1}, {"t": 55, "kind": "enter", "id": 20, "type": "timid", "pol": "polite"}]},
-  {"n": 8, "need": 4, "player": 6, "npcs": [{"type": "phone", "pos": 3}, {"type": "cocky", "pos": 4}, {"type": "muscle", "pos": 7}], "events": [{"t": 40, "kind": "exit", "id": 1}, {"t": 60, "kind": "enter", "id": 20, "type": "normal", "pol": "ky"}]},
-  {"n": 8, "need": 4, "player": 3, "npcs": [{"type": "muscle", "pos": 0}, {"type": "hot", "pos": 6}, {"type": "timid", "pos": 7}], "events": [{"t": 45, "kind": "exit", "id": 3}, {"t": 65, "kind": "enter", "id": 20, "type": "king", "pol": "ky"}]},
+  {"n": 8, "need": 4, "player": 1, "npcs": [{"type": "normal", "pos": 3}, {"type": "hot", "pos": 5}, {"type": "timid", "pos": 4}], "events": [{"t": 35, "kind": "exit", "id": 1}, {"t": 39, "kind": "enter", "id": 20, "type": "timid", "pol": "polite"}]},
+  {"n": 8, "need": 4, "player": 6, "npcs": [{"type": "phone", "pos": 3}, {"type": "cocky", "pos": 4}, {"type": "muscle", "pos": 7}], "events": [{"t": 40, "kind": "exit", "id": 1}, {"t": 44, "kind": "enter", "id": 20, "type": "normal", "pol": "ky"}]},
+  {"n": 8, "need": 4, "player": 3, "npcs": [{"type": "muscle", "pos": 0}, {"type": "hot", "pos": 6}, {"type": "timid", "pos": 7}], "events": [{"t": 45, "kind": "exit", "id": 3}, {"t": 49, "kind": "enter", "id": 20, "type": "king", "pol": "ky"}]},
 ]
