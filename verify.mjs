@@ -160,7 +160,7 @@ await t('ステージ1以外の通し: 計画どおりに操作して全ステ�
   expect(!p.errs.length, p.errs.join('|')); return out.join(' ')
 })
 await t('何もしない通し: 時間だけ進めても勝手にクリアしない・人が重ならない・見た目と盤面が一致', async () => {
-  for (const st of [0, 4, 5, 6, 7, 8, 9, 12, 16, 19]) {
+  for (const st of [0, 4, 5, 6, 7, 8, 9, 12, 16, 19, 20, 21, 22, 23, 24]) {
     await p.evaluate(s => urinal.startStage(s), st)
     for (let k = 0; k < 60; k++) { await p.evaluate(() => urinal.dbg.step(120)); await settle(p) }
     const r = await p.evaluate(() => { const G = urinal.G, o = G.sim.people.map(x => x.pos); return { st: G.state, uniq: new Set(o).size === o.length, vs: Object.keys(urinal.V).map(Number).sort().join() === G.sim.people.map(x => x.id).sort().join(), ev: G.sim.ev, n: G.sim.people.length } })

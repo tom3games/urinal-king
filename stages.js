@@ -22,5 +22,9 @@ export const STAGES = [
   {"n": 8, "need": 4, "player": 0, "npcs": [{"type": "hot", "pos": 6}, {"type": "muscle", "pos": 3}, {"type": "cocky", "pos": 4}], "events": [{"t": 22, "kind": "exit", "id": 1}, {"t": 26, "kind": "enter", "id": 21, "type": "normal", "pol": "ky"}]},
   {"n": 8, "need": 4, "player": 7, "npcs": [{"type": "rage", "pos": 6}, {"type": "phone", "pos": 2}, {"type": "king", "pos": 1}], "events": [{"t": 24, "kind": "exit", "id": 1}, {"t": 28, "kind": "enter", "id": 21, "type": "timid", "pol": "ky"}]},
   {"n": 8, "need": 4, "player": 7, "npcs": [{"type": "king", "pos": 3}, {"type": "rage", "pos": 1}, {"type": "muscle", "pos": 4}], "events": [{"t": 24, "kind": "exit", "id": 2}, {"t": 28, "kind": "enter", "id": 22, "type": "cocky", "pol": "ky"}]},
+  {"n": 8, "need": 4, "player": 6, "npcs": [{"type": "rage", "pos": 2}, {"type": "rage", "pos": 1}, {"type": "timid", "pos": 3}], "events": []},
+  {"n": 9, "need": 5, "player": 3, "npcs": [{"type": "timid", "pos": 0}, {"type": "normal", "pos": 1}, {"type": "cocky", "pos": 7}, {"type": "muscle", "pos": 8}], "events": []},
+  {"n": 8, "need": 4, "player": 4, "npcs": [{"type": "muscle", "pos": 3}, {"type": "rage", "pos": 2}], "events": [{"t": 10, "kind": "enter", "id": 21, "type": "timid", "pol": "ky"}]},
+  {"n": 9, "need": 5, "player": 8, "npcs": [{"type": "timid", "pos": 0}, {"type": "normal", "pos": 5}, {"type": "king", "pos": 3}, {"type": "rage", "pos": 7}], "events": []},
+  {"n": 9, "need": 5, "player": 0, "npcs": [{"type": "rage", "pos": 3}, {"type": "muscle", "pos": 4}, {"type": "king", "pos": 1}, {"type": "timid", "pos": 2}], "events": [{"t": 18, "kind": "exit", "id": 2}, {"t": 22, "kind": "enter", "id": 22, "type": "normal", "pol": "ky"}]},
 ]
-

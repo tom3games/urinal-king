@@ -1,10 +1,10 @@
 // URINAL KING 本体。盤面の規則は sim.js、絵は art.js、ステージ表は stages.js
-import * as S from './sim.js?v=9'
-import { STAGES } from './stages.js?v=9'
-import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=9'
+import * as S from './sim.js?v=10'
+import { STAGES } from './stages.js?v=10'
+import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=10'
 
 const $ = id => document.getElementById(id)
-const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 10]
+const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 10, 7, 11, 9, 12, 14]
 // 我慢の上限（秒）。時計は覗く・歩く演出中と一時停止中は進まず、戻すでも戻らない。par に見合う長さ＋たっぷり余裕
 const limitOf = i => 100 + (PARS[i] || 6) * 25
 const leakLeft = () => limitOf(G.stage) - G.clock
@@ -17,6 +17,8 @@ const TOUCH = matchMedia('(pointer:coarse)').matches
 // ---------------- 保存と言語 ----------------
 let save = { stars: new Array(STAGES.length).fill(0), lang: null, muted: false }
 try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (j) save = { ...save, ...j } } catch (e) {}
+// ステージが増えた時、前に遊んだ人の記録を新しい数まで伸ばす
+while (save.stars.length < STAGES.length) save.stars.push(0)
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch (e) {} }
 let lang = save.lang || (/^ja/i.test(navigator.language || '') ? 'ja' : 'en')
 const q = /[?&]lang=(ja|en)/.exec(location.search); if (q) lang = q[1]

@@ -3,7 +3,7 @@ window.TXT = {
   ja: {
     sub: '隣を覗いて笑い、全員を1つおきに並べろ',
     start: 'はじめる', stages: 'ステージ', how: 'あそびかた', again: 'もう一回', next: '次のステージ', close: '閉じる',
-    best: n => `点検済み ${n}/20`, bestNone: '全20ステージ',
+    best: n => `点検済み ${n}/25`, bestNone: '全25ステージ',
     stage: 'STAGE', pauseT: 'ひと休み', resume: 'つづける', retry: '最初からやり直す', toTitle: 'タイトルへ',
     stagesT: 'ステージ選び',
     idle: 'となりの人をタップ',
@@ -33,7 +33,7 @@ window.TXT = {
   en: {
     sub: 'Peek, laugh, and spread everyone out one urinal apart',
     start: 'Start', stages: 'Stages', how: 'How to play', again: 'Again', next: 'Next stage', close: 'Close',
-    best: n => `Cleared ${n}/20`, bestNone: '20 stages',
+    best: n => `Cleared ${n}/25`, bestNone: '25 stages',
     stage: 'STAGE', pauseT: 'Paused', resume: 'Resume', retry: 'Restart stage', toTitle: 'Title',
     stagesT: 'Stages',
     idle: 'Tap the guy next to you',
