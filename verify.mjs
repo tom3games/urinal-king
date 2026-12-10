@@ -5,7 +5,7 @@ import { chromium, webkit } from 'playwright'
 import { spawn } from 'node:child_process'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { STAGES } from './stages.js'
-import { create, solved, analyze, parHuman, occ, byId, dest, adjPairs } from './sim.js'
+import { create, solved, analyze, parHuman, occ, byId, dest, adjPairs, plan as planOf, canFire, fire } from './sim.js'
 const ROOT = import.meta.dirname
 mkdirSync(ROOT + '/shots', { recursive: true })
 const PORT = Number(process.env.VPORT || 8872)
@@ -135,6 +135,9 @@ await t('本物の指でステージ1: となりをタップ→選択→爆笑�
   const r = await p.evaluate(() => ({ stars: urinal.G.stars, hk: document.querySelectorAll('.hk.on').length, ledger: document.getElementById('ledger').textContent }))
   expect(r.stars === 3 && r.hk === 3, JSON.stringify(r)); return r
 })
+await t('動かずに待つ: どの時点から始めても解ける（全ステージ）', async () => {
+  STAGES.forEach((st, i) => { const s = create(st); for (let k = 0; ; k++) { expect(planOf(s, 400000), `s${i + 1} 出来事${k}回のあと解けない`); if (!canFire(s)) break; fire(s) } })
+})
 await t('ステージ1以外の通し: 計画どおりに操作して全ステージをクリア（本物のタップ・出来事は早送り）', async () => {
   const { plan } = await import('./sim.js')
   const out = []
@@ -160,7 +163,7 @@ await t('ステージ1以外の通し: 計画どおりに操作して全ステ�
   expect(!p.errs.length, p.errs.join('|')); return out.join(' ')
 })
 await t('何もしない通し: 時間だけ進めても勝手にクリアしない・人が重ならない・見た目と盤面が一致', async () => {
-  for (const st of [0, 4, 5, 6, 7, 8, 9, 12, 16, 19, 20, 21, 22, 23, 24]) {
+  for (const st of [0, 4, 5, 6, 7, 8, 9, 12, 15, 16, 17, 19, 20, 21, 22, 23, 24]) {
     await p.evaluate(s => urinal.startStage(s), st)
     for (let k = 0; k < 60; k++) { await p.evaluate(() => urinal.dbg.step(120)); await settle(p) }
     const r = await p.evaluate(() => { const G = urinal.G, o = G.sim.people.map(x => x.pos); return { st: G.state, uniq: new Set(o).size === o.length, vs: Object.keys(urinal.V).map(Number).sort().join() === G.sim.people.map(x => x.id).sort().join(), ev: G.sim.ev, n: G.sim.people.length } })

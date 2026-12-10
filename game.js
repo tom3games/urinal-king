@@ -1,10 +1,10 @@
 // URINAL KING 本体。盤面の規則は sim.js、絵は art.js、ステージ表は stages.js
-import * as S from './sim.js?v=11'
-import { STAGES } from './stages.js?v=11'
-import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=11'
+import * as S from './sim.js?v=12'
+import { STAGES } from './stages.js?v=12'
+import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=12'
 
 const $ = id => document.getElementById(id)
-const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 10, 7, 11, 9, 12, 14]
+const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 8, 7, 11, 9, 12, 14]
 // 我慢の上限（秒）。時計は覗く・歩く演出中と一時停止中は進まず、戻すでも戻らない。par に見合う長さ＋たっぷり余裕
 const limitOf = i => 100 + (PARS[i] || 6) * 25
 const leakLeft = () => limitOf(G.stage) - G.clock
