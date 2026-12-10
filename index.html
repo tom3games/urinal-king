@@ -119,6 +119,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 @media (max-height:700px){#sheet{padding:22px 16px 10px;gap:4px}#stamps{height:60px}.hk{width:56px;height:56px;font-size:21px}#ledger{line-height:24px;font-size:13px}#bAgain,#bPost{height:46px}#bPost{width:46px}#bNext{height:40px}#sign{padding:6px}#sign .in{padding:7px 10px 8px}#bStart{height:56px}}
 /* 2026-12-09 Safari のバーあり 375x553 で結果の広告が入らなかった（本当に遊んで測ると offscreen）。低い画面は紙を詰める */
 @media (max-height:600px){#sheet{padding:16px 14px 8px;gap:3px}#sheet h2{font-size:17px}#stamps{height:46px}.hk{width:44px;height:44px;font-size:17px}#overArt,#overArt2{height:40px}#ledger{line-height:20px;font-size:12px}#sSay{font-size:13px;min-height:0}#bAgain,#bPost{height:42px}#bPost{width:42px}#bNext{height:36px}}
+/* 2026-12-10 本人の iPhone の X の中: 画面は高いのに上の安全域が約60pt 乗り、紙＋広告が入らず広告が消えた。画面の高さでなく、安全域を引いた残りの高さで詰める */
+#vRes{container-type:size}
+@container (max-height:650px){#sheet{padding:22px 16px 10px;gap:4px}#stamps{height:60px}.hk{width:56px;height:56px;font-size:21px}#ledger{line-height:24px;font-size:13px}#bAgain,#bPost{height:46px}#bPost{width:46px}#bNext{height:40px}}
+@container (max-height:575px){#sheet{padding:16px 14px 8px;gap:3px}#sheet h2{font-size:17px}#stamps{height:46px}.hk{width:44px;height:44px;font-size:17px}#overArt,#overArt2{height:40px}#ledger{line-height:20px;font-size:12px}#sSay{font-size:13px;min-height:0}#bAgain,#bPost{height:42px}#bPost{width:42px}#bNext{height:36px}}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(10,25,35,.8);display:flex;flex-direction:column;justify-content:center;padding:calc(var(--top) + 14px) 14px calc(var(--bot) + 14px)}
 .card{background:var(--paper);border:3px solid var(--navy);border-radius:6px;padding:14px 14px 12px;box-shadow:0 6px 18px rgba(0,0,0,.4);max-height:100%;overflow:hidden;display:flex;flex-direction:column}
 .card h2{margin:0 0 10px;font-size:20px;letter-spacing:.25em;text-align:center}
@@ -230,9 +234,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   },12000);
 })();
 </script>
-<script src="support.js?v=10" data-ja="石けん" data-en="a bar of soap"></script>
-<script src="data.js?v=10"></script>
-<script src="sfx.js?v=10"></script>
-<script type="module" src="game.js?v=10"></script>
+<script src="support.js?v=11" data-ja="石けん" data-en="a bar of soap"></script>
+<script src="data.js?v=11"></script>
+<script src="sfx.js?v=11"></script>
+<script type="module" src="game.js?v=11"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // URINAL KING 本体。盤面の規則は sim.js、絵は art.js、ステージ表は stages.js
-import * as S from './sim.js?v=10'
-import { STAGES } from './stages.js?v=10'
-import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=10'
+import * as S from './sim.js?v=11'
+import { STAGES } from './stages.js?v=11'
+import { drawPerson, drawUrinal, drawBackground, lookFor } from './art.js?v=11'
 
 const $ = id => document.getElementById(id)
 const PARS = [1, 3, 4, 5, 7, 5, 6, 2, 4, 3, 6, 7, 9, 7, 9, 9, 4, 9, 10, 10, 7, 11, 9, 12, 14]
@@ -743,6 +743,6 @@ async function boot() {
 window.urinal = {
   S, G, V, STAGES, PARS, limitOf, leakLeft, get L() { return L }, startStage, tapSlot, doPeek, doWalk, toTitle, save, get lang() { return lang },
   slotXY: i => ({ x: cx(i), y: L.fy - 1.6 * L.u }),
-  dbg: { pause: () => { G.paused = true }, resume: () => { G.paused = false }, step: n => { for (let i = 0; i < n; i++) update(1 / 60) } },
+  dbg: { clear: i => { show('vTitle', false); startStage(i); G.sim.peeks = 2; G.sim.moves = 2; return clearSeq() }, pause: () => { G.paused = true }, resume: () => { G.paused = false }, step: n => { for (let i = 0; i < n; i++) update(1 / 60) } },
 }
 boot().catch(e => { window.__errs && window.__errs.push('boot: ' + e.message); console.error(e) })
